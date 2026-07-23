@@ -20,7 +20,10 @@ find ./www -type f | awk 'NR==FNR {a[$2]; next} !($NF in a) {print "UNLISTED: " 
 # verify checksums of matching files.
 cd /usr/local
 
-md5 -c checksum-file-name-here.md5
+md5 -c [checksum] file
+
+look over in nix folder for verify-md5.awk it will be easier.
+
 ```
 
 
