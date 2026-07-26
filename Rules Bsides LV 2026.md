@@ -236,7 +236,7 @@ Red will be told the beacon point values, and Blue will be told the scoring impa
 Example scoring table (illustrative)
 
 | Event | Blue Points | Red Points |
-|-------|-------------|------------|
+| ------- | ------------- | ------------ |
 | Service up for the period | +100 | 0 |
 | Service is down full period | -300 | 0 |
 | Simple beacon (user shell) | -150 (per interval) | +150 |
