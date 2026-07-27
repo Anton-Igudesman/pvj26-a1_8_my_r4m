@@ -1,10 +1,6 @@
 # Firewall ACL Specification, v1
 
 Platform: pfSense 2.2.1
-Submitted under Rules §6 for pre-game ACL certification.
-Status: rule logic final, `$PLACEHOLDER` values pending handout.
-
-Rules are evaluated on the interface where traffic enters. First match wins. Order below is normative.
 
 ---
 
@@ -44,7 +40,7 @@ Host aliases appear in pass rules only. No block rule references a source IP, ne
 |---|---|---|---|---|---|---|---|
 | W1 | pass | ICMP echo-req | any | any | | Y | §7:205 ping scoring. No rate limit |
 | W2 | pass | ICMP unreach | any | any | | Y | Path MTU discovery |
-| W3 | pass | TCP+UDP | any | `$DNS_HOST` | `DNS_PORTS` | Y | §7:203 DNS check. TCP included until confirmed unnecessary |
+| W3 | pass | TCP+UDP | any | `$DNS_HOST` | `DNS_PORTS` | Y | §7:203 DNS check. TCP included pending q4 |
 | W4 | pass | TCP | any | scored hosts | `SCORED_TCP` | Y | §7:207 service checks |
 | W5 | pass | TCP | `MGMT_HOSTS` | `$FW_WAN_ADDR` | 22, 443 | Y | Management access |
 | W5b | pass | TCP | any | `$FW_WAN_ADDR` | 443 | Y | Only if webConfigurator is scored |
