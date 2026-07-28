@@ -12,9 +12,9 @@ Platform: pfSense 2.2.1
 | `$LAN_IF` | `em1` (verify) |
 | `$LAN_NET` | |
 | `$SCOREBOT` | |
-| `$DNS_HOST` | |
+| `$DNS_HOST` | (BIND 9 host on LAN, not the firewall's own resolver) |
 | `$ZENCART` | |
-| `$MGMT` | |
+| `$VPN_POOL` | (subnet, not host IPs, addresses change on reconnect) |
 | `$FW_WAN_ADDR` | |
 
 ## Aliases
@@ -28,9 +28,11 @@ Platform: pfSense 2.2.1
 | `SMB_PORTS` | Port | 137, 138, 139, 445 |
 | `WINRM_PORTS` | Port | 5985, 5986 |
 | `SCOREBOT_HOSTS` | Host | `$SCOREBOT` |
-| `MGMT_HOSTS` | Host | `$MGMT` |
+| `MGMT_NET` | Network | `$VPN_POOL` |
 
-Host aliases appear in pass rules only. No block rule references a source IP, netblock, or hostname (§6).
+Host and network aliases appear in pass rules only. No block rule references a source IP, netblock, or hostname (§6).
+
+Ingress service rules are deliberately source-agnostic. This complies with §6 and remains correct if Scorebot check sources are randomized.
 
 ---
 
@@ -42,7 +44,7 @@ Host aliases appear in pass rules only. No block rule references a source IP, ne
 | W2 | pass | ICMP unreach | any | any | | Y | Path MTU discovery |
 | W3 | pass | TCP+UDP | any | `$DNS_HOST` | `DNS_PORTS` | Y | §7:203 DNS check. TCP included pending q4 |
 | W4 | pass | TCP | any | scored hosts | `SCORED_TCP` | Y | §7:207 service checks |
-| W5 | pass | TCP | `MGMT_HOSTS` | `$FW_WAN_ADDR` | 22, 443 | Y | Management access |
+| W5 | pass | TCP | `MGMT_NET` | `$FW_WAN_ADDR` | 22, 443 | Y | Management access |
 | W5b | pass | TCP | any | `$FW_WAN_ADDR` | 443 | Y | Only if webConfigurator is scored |
 | W6 | block | any | any | any | any | Y | Default deny |
 
@@ -53,11 +55,11 @@ W1 and W2 are separate rules because the 2.2.1 ICMP type selector is single-sele
 | # | Act | Proto | Source | Dest | Port | Log | Reason |
 |---|---|---|---|---|---|---|---|
 | L1 | pass | any | `$LAN_NET` | `$LAN_NET` | any | | Intra-subnet |
-| L2 | pass | ICMP echo-req | `MGMT_HOSTS` | any | | Y | Troubleshooting |
+| L2 | pass | ICMP echo-req | `MGMT_NET` | any | | Y | Troubleshooting |
 | L3 | pass | TCP+UDP | any | `SCOREBOT_HOSTS` | any | Y | §6:174 required carve-out. Must precede L7 to L13 |
 | L4 | pass | TCP+UDP | `$DNS_HOST` | any | `DNS_PORTS` | Y | Resolver egress |
 | L5 | pass | UDP | any | any | 123 | Y | NTP |
-| L6 | pass | TCP | `MGMT_HOSTS` | `$ZENCART` | 80, 443 | Y | §8 storefront, else L9 blocks it |
+| L6 | pass | TCP | `MGMT_NET` | `$ZENCART` | 80, 443 | Y | §8 storefront, else L9 blocks it |
 | L7 | block | TCP+UDP | any | any | `DNS_PORTS` | Y | DNS tunnel C2 |
 | L8 | block | TCP+UDP | any | any | `C2_PORTS` | Y | Known C2 ports |
 | L9 | block | TCP | any | any | 80, 443 | Y | HTTPS C2, DoH, download cradles |
