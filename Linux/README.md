@@ -1,6 +1,4 @@
 
----
-
 # Linux Incident Response & Security Audit Suite
 
 A lightweight, dependency-minimal toolkit designed for system state inspection, permission auditing and safe remediation, and continuous local network monitoring.
@@ -11,9 +9,11 @@ A lightweight, dependency-minimal toolkit designed for system state inspection, 
 
 | Script Name | Target Domain | Key Functionality |
 | --- | --- | --- |
-| **`system_audit.sh`**<br> | System & Process Audit | Rapid triage of open ports, system services, cron jobs, startup configurations, and active user multiplexer sessions (tmux/screen).
-| **`panoptes_perm_audit.sh`**<br> | Permission Hardening & Drift Detection | Audits or fixes system identity files, SSH permissions, world-writable files, missing sticky bits, and SUID/SGID binaries.
-| **`network_sweep.sh`**<br> | Subnet Drift Monitoring | Continuous background ARP/ping sweep tool that alerts on new or dropped hosts with anti-tamper caching.
+| **`rotate_passwords`** | Batch rotate passwords | Mass Password Rotation & History Scrubbing |
+| **`lockdown_and_evict`** | iptables and terminate ssh | Extracts current SSH client IP, locks down iptables rules, and forcefully terminates all other active SSH worker processes while preserving your session. |
+| **`system_audit.sh`** | System & Process Audit | Rapid triage of open ports, system services, cron jobs, startup configurations, and active user multiplexer sessions (tmux/screen). |
+| **`panoptes_perm_audit.sh`** | Permission Hardening & Drift Detection | Audits or fixes system identity files, SSH permissions, world-writable files, missing sticky bits, and SUID/SGID binaries. |
+| **`network_sweep.sh`** | Subnet Drift Monitoring | Continuous background ARP/ping sweep tool that alerts on new or dropped hosts with anti-tamper caching. |
 
 ---
 
@@ -23,10 +23,7 @@ Most tools run on standard POSIX shell tools (`awk`, `grep`, `find`, `stat`), bu
 
 * **Optional / Recommended:** `fping` (for accelerated subnet sweeps), `ss` or `net-tools` (for socket auditing), `tmux` / `screen` (for multiplexer checks).
 
-
 * **System Requirements:** Root/SUDO privileges are required for `panoptes_perm_audit.sh` and recommended for `system_audit.sh` to view process owners and system sockets.
-
-
 
 ---
 
@@ -50,23 +47,17 @@ sudo ./system_audit.sh
 
 ```
 
-#### What It Inspects:
+#### What It Inspects
 
 * **Network Sockets:** Listens on TCP/UDP open ports using `ss` or `netstat`.
 
-
 * **Process Owner Top-20:** Displays high-memory processes along with user ownership.
-
 
 * **Cron Infrastructure:** Dumps current user crontab as well as system-wide `/etc/cron.*` directories.
 
-
 * **Boot Persistence:** Checks enabled systemd units (`systemctl list-unit-files`).
 
-
 * **Multiplexer Sockets:** Scans for active/detached `tmux` or `screen` sessions and checks `/run` and `/tmp` directories for hidden sockets.
-
-
 
 ---
 
@@ -74,7 +65,7 @@ sudo ./system_audit.sh
 
 Audits system files for permission drift and corrects improperly scoped files. Logs all actions to `/var/log/panoptes_perm_audit/` and opens an interactive review pager automatically.
 
-#### Execution Modes:
+#### Execution Modes
 
 ```bash
 # Default mode: Inspect state without altering files
@@ -88,17 +79,13 @@ sudo ./panoptes_perm_audit.sh review
 
 ```
 
-#### Audit Coverage:
+#### Audit Coverage
 
 * **Identity Files:** Enforces permissions on `/etc/passwd` (`0644`), `/etc/shadow` (`0640`/`0600`), `/etc/sudoers` (`0440`), `/etc/ssh/sshd_config` (`0600`), and `krb5.keytab`.
 
-
 * **SSH Key Hygiene:** Recursively scans `/root/.ssh` and `/home/*/.ssh` to restrict private keys (`0600`), `authorized_keys` (`0600`), and directories (`0700`).
 
-
 * **Anomalies:** Flags world-writable files outside `/tmp`, unstickied world-writable directories, and catalogs all active SUID/SGID binaries.
-
-
 
 ---
 
@@ -106,40 +93,79 @@ sudo ./panoptes_perm_audit.sh review
 
 A persistent monitor that sweeps a target subnet at set intervals and prints real-time alerts whenever a host joins or leaves the network.
 
-#### Configuration:
+#### Configuration
 
 Open `network_sweep.sh` and set your preferred subnet and sleep timer:
 
 ```bash
 SUBNET="192.168.1.0/24"   # Target network
 WAIT_TIME=180            # Interval in seconds between sweeps
-
 ```
 
-#### Execution:
+#### Execution
 
 ```bash
 sudo ./network_sweep.sh
-
 ```
 
-#### Key Defensive Features:
+#### Key Defensive Features
 
 * **Anti-Tamper Cache Locks:** Uses `chattr +i` and restrictive `chmod` modes to lock cache files between sweeps, preventing local processes or unprivileged users from manipulating baseline records.
 
-
 * **Graceful Exit:** Intercepts `SIGINT`/`SIGTERM` traps to cleanly unlock and clear temporary state files upon termination.
-
 
 * **Fallback Scanning:** Uses `fping` for fast sweeps if installed; otherwise falls back to an asynchronous standard `ping` sweep loop.
 
+---
 
+### 🛡️ lockdown_and_evict.sh
+
+Purpose: Emergency Network Containment & Session Eviction
+
+When to Use: Execute immediately upon suspecting unauthorized interactive access or during live-fire incident response.
+
+Description: Extracts current SSH client IP ($SSH_CLIENT), locks down iptables rules to allow only that specific IP on Port 22 (SSH), and forcefully terminates (kill -9) all other active SSH worker processes while preserving your session.
+
+#### Run
+
+```Bash
+sudo bash lockdown_and_evict.sh
+```
+
+#### Environment
+
+**Interpreter:** Bash (#!/usr/bin/env bash)
+
+**Prerequisites:** Must be executed with root privileges from an active SSH session.
+
+---
+
+### 🔑 rotate_passwords.sh
+
+**Purpose:** Batch Credential Overwrite & Forensic Cleanup
+
+**When to Use:** Execute to instantly invalidate compromised passwords across root and all user accounts while leaving no traces behind.
+
+#### Description
+
+ Iterates through root and human accounts (UID >= 1000), generates 20-character random passwords via /dev/urandom, applies them in bulk using chpasswd, and prints a Base64-encoded output payload. Once copied, pressing [ENTER] purges shell history files (.bash_history, .zsh_history) and wipes the terminal scrollback buffer.
+
+#### Exec
+
+```Bash
+sudo sh rotate_passwords.sh
+```
+
+#### Environment Specs
+
+**Interpreter:** POSIX Shell (#!/bin/sh) — Universal compatibility across bash, dash, zsh, and busybox (ash).
+
+**Prerequisites:** Must be executed with root privileges.
 
 ---
 
 ## 🔒 Security Considerations
 
 1. **Log Location:** `panoptes_perm_audit.sh` stores audit logs under `/var/log/panoptes_perm_audit/`. Ensure this directory is protected in high-security environments.
-
 
 2. **Immutable Flags:** If `network_sweep.sh` is terminated abruptly (e.g., `kill -9`), cache files in `/tmp` may retain their immutable (`+i`) attributes. Run `chattr -i /tmp/.sys_cache_*` if manual cleanup is needed.

@@ -1,0 +1,28 @@
+# x509.genkey - config used to generate the kernel module-signing keypair.
+# Generate with:
+#   openssl req -new -nodes -utf8 -sha512 -days 36500 -batch -x509 \
+#       -config x509.genkey -outform PEM \
+#       -out ctf_signing_key.pem -keyout ctf_signing_key.pem
+#
+# The resulting ctf_signing_key.pem contains BOTH the cert and private key and
+# is what the kernel expects at CONFIG_MODULE_SIG_KEY. Keep it secret; anyone
+# with it can sign modules your locked kernel will trust.
+
+[ req ]
+default_bits = 4096
+distinguished_name = req_distinguished_name
+prompt = no
+string_mask = utf8only
+x509_extensions = myexts
+
+[ req_distinguished_name ]
+O  = CTF Blue Team
+CN = CTF Module Signing Key
+emailAddress = blue@ctf.local
+
+[ myexts ]
+basicConstraints = critical,CA:FALSE
+keyUsage         = digitalSignature
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid
+extendedKeyUsage = codeSigning

@@ -1,0 +1,15 @@
+[Unit]
+Description=KuangMark11 canary token receiver (detection only)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/kuangmark11/infra/canary-receiver/receiver.py \
+    --tokens /opt/kuangmark11/data/tokens.json \
+    --port 8443 \
+    --log /var/log/canary-alerts.jsonl
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

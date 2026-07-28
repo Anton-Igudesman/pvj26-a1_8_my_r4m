@@ -1,0 +1,20 @@
+[Unit]
+Description=CTF blue-team boot-time self-harden + backdoor scan
+# Run after the filesystem is ready but before we expose services.
+DefaultDependencies=no
+After=local-fs.target systemd-sysctl.service
+Before=network-pre.target sysinit.target
+Wants=local-fs.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/selfharden.sh
+# Don't wedge the boot if something in here hangs.
+TimeoutStartSec=120
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=sysinit.target
