@@ -1,0 +1,78 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kuangmark11"
+version = "0.1.0"
+description = "Modular defensive blue-team operations framework for Pros-vs-Joes CTF"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Blue Team" }]
+
+# Base install is intentionally TINY (stdlib only) so teammates can `pip install`
+# without a heavy dependency chain. Capabilities live behind extras.
+dependencies = []
+
+[project.optional-dependencies]
+scan = []                       # stdlib sockets + system nmap/ping; no py deps required
+ssh  = ["paramiko>=3.4"]        # linuxharden needs this to push kernels
+rag  = ["numpy>=1.24"]          # local RAG index math
+exploit = ["msgpack>=1.0"]      # Metasploit RPC serialization
+all  = ["paramiko>=3.4", "numpy>=1.24", "msgpack>=1.0"]
+dev  = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "pytest-mock>=3.14",
+  "ruff>=0.6",
+]
+
+[project.scripts]
+kuangmark11 = "kuangmark11.console:main"
+km11 = "kuangmark11.console:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kuangmark11"]
+
+# --- hatch environments ------------------------------------------------------
+[tool.hatch.envs.default]
+features = ["all", "dev"]
+
+[tool.hatch.envs.default.scripts]
+console = "python -m kuangmark11 {args}"
+test = "pytest {args}"
+cov = "pytest --cov=kuangmark11 --cov-report=term-missing --cov-fail-under=80 {args}"
+lint = "ruff check src tests"
+
+# Separate env for the heavy integration tests (Docker + VirtualBox).
+[tool.hatch.envs.integration]
+features = ["all", "dev"]
+[tool.hatch.envs.integration.scripts]
+kernel = "pytest -m integration -v {args}"
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+testpaths = ["tests"]
+markers = [
+  "integration: heavy tests needing Docker + VirtualBox (kernel build/push/reboot)",
+]
+
+[tool.coverage.run]
+source = ["kuangmark11"]
+omit = ["*/cartridges/windowsharden.py"]  # stub owned by the Windows crew
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+ignore = [
+  "BLE001",   # bare Exception catches are intentional (soft degradation pattern)
+  "RUF012",   # mutable class defaults are the Entity metaclass pattern
+  "S110",     # try-except-pass in VM cleanup is intentional (best-effort teardown)
+  "S112",     # try-except-continue in RAG index loading is intentional
+  "SIM115",   # open() without context manager in json.dump one-liners (test helpers)
+  "TRY002",   # raise Exception in test fakes is fine
+  "PLW1510",  # subprocess.run without check= is intentional (we check returncode)
+]

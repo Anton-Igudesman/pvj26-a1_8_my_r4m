@@ -1,0 +1,86 @@
+#!/bin/sh
+# init - embedded-initramfs entry point (Tier 2, ADVANCED, brick risk).
+#
+# This becomes the FIRST userspace program the kernel runs when the initramfs is
+# compiled in via CONFIG_INITRAMFS_SOURCE. Its ONLY job: mount the real root,
+# copy our toolkit payload onto it + enable the self-harden service, then hand
+# off to the real init. It is deliberately best-effort: if anything goes wrong,
+# it still tries to boot the real system so you don't brick the box.
+#
+# LIMITATIONS (read these):
+#   * Handles a PLAIN root filesystem (ext4/xfs) via root=UUID=... or root=/dev/xxx.
+#   * Does NOT handle LVM, encrypted root, RAID, or network root. If your box
+#     uses those, use TIER 1 (boot-selfharden/install.sh) instead — this init
+#     will fail to find root and fall through.
+#   * TEST IN A VM before trusting it on a scored box.
+#
+# The payload is baked into the initramfs at /ctf-payload (a copy of the toolkit)
+# plus /ctf-payload/ctf-selfharden.service and /ctf-payload/selfharden.sh.
+
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+export PATH
+
+log() { echo "ctf-init: $*" > /dev/kmsg 2>/dev/null; echo "ctf-init: $*"; }
+
+# Minimal virtual filesystems
+mount -t proc none /proc 2>/dev/null
+mount -t sysfs none /sys 2>/dev/null
+mount -t devtmpfs none /dev 2>/dev/null || mount -t tmpfs none /dev 2>/dev/null
+
+# Parse root= and rootfstype= from the kernel command line
+CMDLINE=$(cat /proc/cmdline 2>/dev/null)
+ROOT=""; ROOTFSTYPE="ext4"
+for tok in $CMDLINE; do
+  case "$tok" in
+    root=*) ROOT="${tok#root=}" ;;
+    rootfstype=*) ROOTFSTYPE="${tok#rootfstype=}" ;;
+  esac
+done
+
+# Resolve UUID=/LABEL= to a device if possible
+case "$ROOT" in
+  UUID=*)  ROOT=$(findfs "$ROOT" 2>/dev/null || blkid -U "${ROOT#UUID=}" 2>/dev/null) ;;
+  LABEL=*) ROOT=$(findfs "$ROOT" 2>/dev/null || blkid -L "${ROOT#LABEL=}" 2>/dev/null) ;;
+esac
+log "root device = '$ROOT' type '$ROOTFSTYPE'"
+
+mkdir -p /newroot
+planted=0
+if [ -n "$ROOT" ] && mount -o rw -t "$ROOTFSTYPE" "$ROOT" /newroot 2>/dev/null; then
+  log "mounted real root, planting toolkit"
+  if [ -d /ctf-payload ]; then
+    rm -rf /newroot/usr/lib/ctf-toolkit
+    mkdir -p /newroot/usr/lib/ctf-toolkit
+    cp -a /ctf-payload/. /newroot/usr/lib/ctf-toolkit/ 2>/dev/null
+    # place wrapper + unit where Tier-1's model expects them
+    cp -a /ctf-payload/selfharden.sh /newroot/usr/local/sbin/selfharden.sh 2>/dev/null
+    chmod +x /newroot/usr/local/sbin/selfharden.sh 2>/dev/null
+    cp -a /ctf-payload/ctf-selfharden.service \
+          /newroot/etc/systemd/system/ctf-selfharden.service 2>/dev/null
+    # enable the unit by symlink (systemd honors this without running systemctl)
+    mkdir -p /newroot/etc/systemd/system/sysinit.target.wants
+    ln -sf /etc/systemd/system/ctf-selfharden.service \
+       /newroot/etc/systemd/system/sysinit.target.wants/ctf-selfharden.service 2>/dev/null
+    planted=1
+    log "toolkit planted onto real root"
+  else
+    log "no /ctf-payload in initramfs; nothing to plant"
+  fi
+else
+  log "could NOT mount real root ('$ROOT'); falling through without planting"
+fi
+
+# Hand off to the real init. Prefer switch_root; fall back gracefully.
+if [ "$planted" = 1 ] || mountpoint -q /newroot; then
+  for realinit in /sbin/init /usr/lib/systemd/systemd /lib/systemd/systemd /bin/init; do
+    if [ -x "/newroot$realinit" ]; then
+      log "switch_root -> $realinit"
+      umount /proc /sys /dev 2>/dev/null
+      exec switch_root /newroot "$realinit" || exec chroot /newroot "$realinit"
+    fi
+  done
+fi
+
+# Last resort: don't leave the operator with a dead box.
+log "FATAL: could not hand off to real init. Dropping to a shell."
+exec sh

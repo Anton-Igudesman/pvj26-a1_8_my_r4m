@@ -1,0 +1,67 @@
+# =============================================================================
+# Dockerfile.portable - build ONE hardened, "push-anywhere" kernel and emit a
+# distribution-agnostic tarball (bzImage + modules + config + System.map).
+#
+# Unlike ../Dockerfile (which makes .deb), this produces a plain tarball you can
+# scp to ANY distro and install with install-kernel.sh, which adapts to Arch /
+# Debian / Fedora at push time.
+#
+# Prereqs (same as ../Dockerfile): put your signing key next to this file:
+#   cp ../module-signing/ctf_signing_key.pem ./ctf_signing_key.pem
+#
+# Build:
+#   docker build -f Dockerfile.portable --build-arg KERNEL_VERSION=6.6.30 -t ctf-kernel-portable .
+# Extract:
+#   docker create --name kp ctf-kernel-portable && docker cp kp:/out ./out && docker rm kp
+# =============================================================================
+FROM debian:bookworm
+
+ARG KERNEL_VERSION=6.6.30
+ARG DEBIAN_FRONTEND=noninteractive
+ARG GCC_VER=12
+ARG LOCALVERSION=-ctfhardened
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential fakeroot dpkg-dev libncurses-dev bison flex libssl-dev \
+      libelf-dev bc kmod cpio rsync wget xz-utils zstd ca-certificates \
+      gcc-${GCC_VER}-plugin-dev dwarves \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+RUN MAJ=$(echo "${KERNEL_VERSION}" | cut -d. -f1) && \
+    wget -q "https://cdn.kernel.org/pub/linux/kernel/v${MAJ}.x/linux-${KERNEL_VERSION}.tar.xz" && \
+    tar -xf "linux-${KERNEL_VERSION}.tar.xz" && rm "linux-${KERNEL_VERSION}.tar.xz"
+
+WORKDIR /build/linux-${KERNEL_VERSION}
+COPY hardened.config /build/hardened.config
+COPY builtin-drivers.config /build/builtin-drivers.config
+COPY ctf_signing_key.pem certs/ctf_signing_key.pem
+
+# defconfig + hardening + built-in drivers, merged in that order.
+RUN make defconfig && \
+    ./scripts/kconfig/merge_config.sh -m .config \
+        /build/hardened.config /build/builtin-drivers.config && \
+    make olddefconfig && \
+    echo "== built-in (=y) storage/fs sanity ==" && \
+    grep -E 'CONFIG_(VIRTIO_BLK|BLK_DEV_NVME|EXT4_FS|XFS_FS|BLK_DEV_DM)=y' .config || true
+
+RUN KCFLAGS="-fstack-protector-strong -D_FORTIFY_SOURCE=2 -fstack-clash-protection" \
+    make -j"$(nproc)" LOCALVERSION="${LOCALVERSION}" bzImage modules
+
+# Assemble a portable tarball: bzImage, the full signed modules tree, config,
+# System.map, and a VERSION file the installer reads.
+RUN set -eux; \
+    KREL="$(make -s kernelrelease LOCALVERSION="${LOCALVERSION}")"; \
+    mkdir -p /stage/boot "/stage/lib/modules"; \
+    cp arch/x86/boot/bzImage "/stage/boot/vmlinuz-${KREL}"; \
+    cp System.map "/stage/boot/System.map-${KREL}"; \
+    cp .config "/stage/boot/config-${KREL}"; \
+    make -s INSTALL_MOD_PATH=/stage modules_install; \
+    # drop the huge build/source symlinks that bloat the tarball
+    rm -f "/stage/lib/modules/${KREL}/build" "/stage/lib/modules/${KREL}/source"; \
+    echo "${KREL}" > /stage/VERSION; \
+    mkdir -p /out; \
+    tar -C /stage -caf "/out/ctf-kernel-${KREL}.tar.zst" .; \
+    ls -lh /out
+
+CMD ["sh","-c","ls -lh /out && cat /out/../stage/VERSION 2>/dev/null; echo 'copy with: docker cp <container>:/out ./out'"]
