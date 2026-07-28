@@ -1,7 +1,7 @@
 #!/bin/sh
 
 #   Still needs some Tweaking to allow alerts.
-#
+#   Alerts to any new hosts on the Network, or any hosts that have dropped off the network.
 
 # --- CONFIGURATION ---
 SUBNET="192.168.1.0/24"
