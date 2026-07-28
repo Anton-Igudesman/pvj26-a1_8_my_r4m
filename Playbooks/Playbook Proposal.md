@@ -6,34 +6,34 @@ _Goal: Sever persistence channels, lock down local authorization, and establish 
 
 ### 🖥️ Windows Team Action Plan
 
-**1.1. Active Directory & Administrative Access:**Min 0-3.
+**1.1. Active Directory & Administrative Access:** Min 0-3.
 
-- **Rotate krbtgt:** Execute the `Krbtgt-DoubleTap.ps1` script twice (with a Default of 10 mins between executions) to invalidate old Golden Tickets.
+- **Rotate krbtgt:** Execute the `Krbtgt-DoubleTap.ps1` (Default of 10 mins between executions) to invalidate old Golden Tickets.
 
 - **Rotate Administrator Passwords:** Instantly change passwords for Domain Admins, local administrators, and service accounts using complex, long strings.
 
 - **Rotate Administrator Keys:** Clear and regenerate LAPS (Local Administrator Password Solution) passwords if deployed.
 
-**2.2. User & Access Audit:**Min 3-6.
+**2.2. User & Access Audit:** Min 3-6.
 
 - **Check Admin Privileges:** Dump members of `Domain Admins`, `Enterprise Admins`, and local `Administrators` groups. Strip out unknown or unauthorized accounts.
 
 - **General User Audit:** Disable inactive or newly created accounts. Review custom roles and groups to ensure permissions haven't been stealthily elevated.
 
-**3.3. Access Channels & GPO Policies:**Min 6-8.
+**3.3. Access Channels & GPO Policies:** Min 6-8.
 
 - **Sanitize OpenSSH:** Uninstall OpenSSH completely. If it is _strictly_ necessary for operations, completely wipe old configuration keys, reinstall.
   Risky but we could explicitly restrict it to key-based Auth with specific users.
 
 - **Audit GPOs:** Run automated GPO analysis scripts (like those found in Blue Team GitHub repositories) to look for newly injected malicious GPOs or scheduled tasks.
 
-**4.4. Active Directory Network Infrastructure:**Min 8-10.
+**4.4. Active Directory Network Infrastructure:** Min 8-10.
 
 - **AD DNS & Bind Zones:** Check DNS Forwarders and zone files for unauthorized zone transfers, rogue records, or external Command and Control (C2) callback redirection.
 
 ### 🐧 Linux Team Action Plan
 
-**1.1. Access Eviction & Credential Rotation:**Min 0-3.
+**1.1. Access Eviction & Credential Rotation:** Min 0-3.
 
 - **Nuke SSH Keys:** Instantly clear out `/root/.ssh/authorized_keys` and `/home/*/.ssh/authorized_keys` to disconnect existing persistence. Add back _only_ known, trusted administrative public keys.
 
@@ -58,13 +58,13 @@ Decrypt Base64
 base64 -d payload.b64
 ```
 
-**2.2. Host Privilege & Integrity Audit:**Min 3-6.
+**2.2. Host Privilege & Integrity Audit:** Min 3-6.
 
 - **Check Sudoers:** Inspect `/etc/sudoers` and `/etc/sudoers.d/*`. Look for dangerous wildcards like `ALL=(ALL) NOPASSWD: ALL`.
 
 - **Run Rootkit Scans:** Fire off automated scans like `chkrootkit` and `rkhunter` immediately to look for kernel-level hooks or common backdoor binaries.
 
-**3.3. Network Exposure & Process Triage:**Min 6-10.
+**3.3. Network Exposure & Process Triage:** Min 6-10.
 
 - **What's Listening & Why:** Run `ss -tulpn` or `netstat -tulpn` to discover every listening port.
 
@@ -72,19 +72,19 @@ base64 -d payload.b64
 
 ### 🛡️ Firewall Team Action Plan
 
-**1.1. Appliance Hardening:**Min 0-2.
+**1.1. Appliance Hardening:** Min 0-2.
 
 - Change the primary management password immediately.
 
 - Enforce console/SSH authentication requirements and explicitly keep your active administration console logged in to prevent session lockouts.
 
-**2.2. Rule Triage:**Min 2-5.
+**2.2. Rule Triage:** Min 2-5.
 
 - Audit all inbound and outbound rules.
 
 - Implement an immediate "Deny All" policy for non-essential ports, leaving only explicit business-critical lanes open.
 
-**3.3. Network Reconnaissance Support:**Min 5-10.
+**3.3. Network Reconnaissance Support:** Min 5-10.
 
 - Initiate a quick internal network ping/port sweep (using tools like `fping` or the custom script logic we built earlier) to index all live hosts on the internal subnets.
 
@@ -135,8 +135,8 @@ If time permits after host stabilization, stand up a lightweight, quick-deployab
 
 By the 2-hour mark, the scenario shifts from _reacting_ to _dictating_.
 
-| **Tactical Position** | **Status Checklist**                                                                                                                                                    |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Visibility**        | 100% of rogue assets are indexed; all network traffic routes through monitored choke points.                                                                            |
-| **Persistence**       | All legacy keys, rogue GPOs, and default backdoors are deleted.                                                                                                         |
+| **Tactical Position** | **Status Checklist** |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| **Visibility**        | 100% of rogue assets are indexed; all network traffic routes through monitored choke points. |
+| **Persistence**       | All legacy keys, rogue GPOs, and default backdoors are deleted. |
 | **Stability**         | Critical assets are backed up off-site, external entry vectors are aggressively firewalled, and the SIEM is successfully alerting on unauthorized behavioral anomalies. |
