@@ -27,7 +27,7 @@
 
 ---
 
-## Block 0 (0-1 min)
+## Lockdown Firewall
 
 ### 1. Enable lockdown
 
@@ -39,7 +39,7 @@ fail: Apply Changes again, then `/etc/rc.filter_configure`
 
 ---
 
-## Block 1 (1-15 min)
+## First 15 Minutes
 
 Runs inside the lockdown window. Stop here if needed.
 
@@ -143,7 +143,7 @@ nc fails: rule 3, or the service is down
 
 ---
 
-## Block 2 (15-30 min)
+## Next 15 - 30 Minutes
 
 ### 9. Integrity check
 
