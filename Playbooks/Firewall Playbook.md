@@ -1,14 +1,6 @@
-# Firewall Playbook — T+0 to Minute 30
+# Firewall Playbook: T+0 to minute 30
 
-pfSense 2.2.1. GUI is the primary path. CLI is verification only.
-
-Print this. Do not read ahead. Work top to bottom.
-
-GUI labels confirmed against 2.2.1 in lab on: `____________`
-
----
-
-## Fill in before T+0
+## Values
 
 | Token | Value |
 |---|---|
@@ -18,128 +10,100 @@ GUI labels confirmed against 2.2.1 in lab on: `____________`
 | `$SCOREBOT` | |
 | `$VPN_POOL` | |
 | Scored TCP ports | |
-| Lockdown duration | `______ min` |
-| Timer holder (not me) | |
-| Captain approval | ☐ yes |
+| Lockdown duration | |
 
-**Path test.** Do I have a pre-filled `config.xml` staged on my laptop right now?
+## Pre-stage
 
-- **Yes → Path A** at step 7
-- **No → Path B** at step 7
-
----
-
-## Pre-staged before game day
-
-☐ Two floating rules built and left **disabled**:
+- [ ] Two floating rules, created disabled, FL1 above FL2. Firewall > Rules > Floating > Add
 
 | Rule | Action | Quick | Dir | Iface | Source | Dest |
 |---|---|---|---|---|---|---|
-| FL1 | pass | ✔ | in | WAN | `$VPN_POOL`, `$SCOREBOT` | any |
-| FL2 | block | ✔ | in | WAN | any | any |
+| FL1 | pass | yes | in | WAN | `$VPN_POOL`, `$SCOREBOT` | any |
+| FL2 | block | yes | in | WAN | any | any |
 
-FL1 must sit **above** FL2. Path: `Firewall > Rules > Floating > Add`.
-
-☐ `config.xml` exported to laptop
-☐ Console access tested (hypervisor or serial)
+- [ ] `config.xml` exported to laptop
+- [ ] Console access tested
+- [ ] `verify-md5.awk` and the 2.2.1 manifest copied to `/root/`
 
 ---
 
-# BLOCK 0 — Minute 0-1
+## Block 0 (0-1 min)
 
 ### 1. Enable lockdown
 
-☐ Confirm Captain approval and timer holder are named above. If either is blank, **skip to step 2.**
-☐ `Firewall > Rules > Floating` → enable FL1, then FL2 → **Apply Changes**
-☐ Announce in Slack: start time, end time, who holds the timer
-☐ Write it in the change log at the bottom
+- [ ] Firewall > Rules > Floating: enable FL1, then FL2, Apply Changes
+- [ ] Post start time and end time in Slack
 
-**Verify:** `pfctl -sr | head -5` shows the block rule
-**If it fails:** rules didn't apply. Click **Apply Changes** again. Still nothing → `/etc/rc.filter_configure`
+check: `pfctl -sr | head -5`
+fail: Apply Changes again, then `/etc/rc.filter_configure`
 
 ---
 
-# BLOCK 1 — Minute 1-15
+## Block 1 (1-15 min)
 
-Runs inside the lockdown window. Safe to stop after this block.
+Runs inside the lockdown window. Stop here if needed.
 
-### 2. Console open — Min 1-2
+### 2. Console
 
-☐ Open the hypervisor or serial console. **Leave it open all game.**
-☐ Write down the option numbers for: Shell, Reset webConfigurator password, Filter Logs, Restore recent configuration
+- [ ] Record option numbers for: Shell, Reset webConfigurator password, Filter Logs, Restore recent configuration
 
-This is your only path back if everything else breaks. Never close it.
+### 3. Admin password
 
-### 3. Claim the appliance — Min 2-3
+- [ ] System > User Manager > admin: change password
+- [ ] Log in from a second browser before continuing
 
-☐ `System > User Manager` → `admin` → change password
-☐ Open a **second browser** and log in with the new password before continuing
+fail: console, Reset webConfigurator password
 
-**Verify:** second browser logs in
-**If it fails:** console → Reset webConfigurator password
+### 4. Audit existing config
 
-### 4. Find what Red already changed — Min 3-6
+- [ ] System > User Manager: admin accounts other than `admin`
+- [ ] Firewall > NAT > Port Forward: entries you did not create
+- [ ] Firewall > Rules > WAN and Floating: pass rules you did not create
+- [ ] Firewall > Aliases: aliases you did not create
 
-Red had 24 hours before you. All read-only, move fast.
-
-☐ `System > User Manager` — any admin account besides `admin`?
-☐ `Firewall > NAT > Port Forward` — any entry you didn't create? These bypass every rule you write
-☐ `Firewall > Rules > WAN` and `Floating` — any pass rule you didn't create?
-☐ `Firewall > Aliases` — any alias you didn't create?
-
-**Verify:**
 ```
 pfctl -sr
 pfctl -s nat
 sockstat -4 -l
 ```
 
-☐ Delete rogue admin accounts. Disable rogue rules and port forwards, don't delete them yet
-☐ Note everything found in the change log
+- [ ] Delete rogue admin accounts
+- [ ] Disable rogue rules and port forwards, do not delete yet
+- [ ] Add findings to change log
 
-### 5. The silent scoring killers — Min 6-8
+### 5. WAN settings
 
-These produce no error and cost every point in the game.
+- [ ] Interfaces > WAN: uncheck Block private networks
+- [ ] Interfaces > WAN: uncheck Block bogon networks
+- [ ] Save, Apply Changes
+- [ ] Firewall > NAT > Outbound: confirm no outbound NAT on `$LAN_NET`
 
-☐ `Interfaces > WAN` → **uncheck** "Block private networks"
-☐ `Interfaces > WAN` → **uncheck** "Block bogon networks"
-☐ **Save**, then **Apply Changes**
-☐ `Firewall > NAT > Outbound` → confirm LAN traffic is **not** being NATted
+check: `pfctl -s nat`
+fail: switch to Manual mode, delete the LAN rule
 
-**Verify:** `pfctl -s nat` shows no outbound NAT on `$LAN_NET`
-**If NAT is on:** Scorebot cannot reach any host individually. Switch to Manual mode and remove the LAN rule.
+### 6. Backup
 
-### 6. Rollback insurance — Min 8-9
+Before any rule change.
 
-Must happen before any rule change.
+- [ ] Diagnostics > Backup/Restore > Download configuration, save to laptop
+- [ ] `pfctl -sr > /root/rules-t0.txt`
 
-☐ `Diagnostics > Backup/Restore` → Download configuration → **save to laptop, not the firewall**
-☐ Capture the current ruleset:
+### 7. Apply rules
 
-```
-pfctl -sr > /root/rules-t0.txt
-```
+**Path A**
 
----
+- [ ] Diagnostics > Backup/Restore > Restore configuration, upload the pre-filled `config.xml`
 
-### 7. Apply rules — Min 9-13
+check: `pfctl -sr | wc -l` returns about 20
+fail: use Path B
 
-## → PATH A (config staged)
+**Path B**
 
-☐ `Diagnostics > Backup/Restore` → Restore configuration → upload your pre-filled `config.xml`
-☐ Wait for reload
+Port field takes one port, a range, or an alias. No comma lists, so build the alias first.
 
-**Verify:** `pfctl -sr | wc -l` shows roughly 20 rules
-**If it fails:** fall through to Path B
+- [ ] Firewall > Aliases > Ports > Add. Name `SCORED_TCP`, entries are the scored TCP ports
 
-## → PATH B (no config staged)
-
-Build one alias, then five rules. The port field will not accept a comma list, so the alias is faster than four separate rules.
-
-☐ **Alias first.** `Firewall > Aliases > Ports > Add`
-  Name: `SCORED_TCP` — entries: your scored TCP ports
-
-Then `Firewall > Rules`, in this order. Save each, **Apply Changes once at the end.**
+Firewall > Rules, in this order. Save each, Apply Changes once at the end.
 
 | # | Iface | Action | Proto | Source | Dest | Port |
 |---|---|---|---|---|---|---|
@@ -149,50 +113,48 @@ Then `Firewall > Rules`, in this order. Save each, **Apply Changes once at the e
 | 4 | LAN | pass | TCP+UDP | any | `$SCOREBOT` | any |
 | 5 | WAN | pass | TCP | `$VPN_POOL` | `$FW_WAN_ADDR` | 22, 443 |
 
-☐ Log enabled on every rule
-☐ **Apply Changes**
+- [ ] Logging on every rule
+- [ ] Apply Changes
 
-Rule 4 must sit above any egress deny. There are none yet, so its position is safe until Block 2.
+Rule 4 goes above any egress deny. None exist until Block 2.
 
-**Verify:** `pfctl -sr` lists all five
-**If a rule is missing:** you didn't click Apply Changes
+check: `pfctl -sr` lists all five
+fail: Apply Changes was not clicked
 
-### 8. Lift lockdown, verify from outside — Min 13-15
+### 8. Lift lockdown, verify
 
-☐ `Firewall > Rules > Floating` → disable FL2, then FL1 → **Apply Changes**
-☐ Tell the timer holder it's lifted
+- [ ] Firewall > Rules > Floating: disable FL2, then FL1, Apply Changes
+- [ ] Tell the timer holder
 
-From your **VPN-connected laptop**, not from the firewall:
+From the VPN-connected laptop, not the firewall:
 
 ```
 ping $FW_WAN_ADDR
-dig @$DNS_HOST <your zone>
+dig @$DNS_HOST <zone>
 nc -vz <scored host> <scored port>
 ```
 
-☐ All three succeed
-☐ First change-log entry written
+- [ ] All three pass
+- [ ] Change log entry written
 
-**If ping fails:** rule 1 wrong, or WAN block-private is still checked
-**If dig fails:** rule 2 wrong, or BIND is down on `$DNS_HOST` — hand to the Linux lead
-**If nc fails:** rule 3 wrong, or the service is down
-
-**Block 1 complete. You are not losing points and you are not locked out. Safe to stop here.**
+ping fails: rule 1, or Block private networks still checked
+dig fails: rule 2, or BIND is down, hand to Linux lead
+nc fails: rule 3, or the service is down
 
 ---
 
-# BLOCK 2 — Minute 15-30
+## Block 2 (15-30 min)
 
-### 9. Start the integrity check — Min 15-16
+### 9. Integrity check
 
-Runs in the background for several minutes. Red may have planted a webshell during recon.
+Runs several minutes in the background.
 
 ```
 awk -f /root/verify-md5.awk /root/pfsense-2-2-1-usr-local-www-file-list-with-hashes.md5 \
   | grep -v '^OK' > /root/integrity.txt &
 ```
 
-New-file check, which the hash check cannot catch:
+New files, which the hash check cannot catch:
 
 ```
 cd /usr/local/www
@@ -202,59 +164,54 @@ find "$PWD" -type f | awk '
 ' /root/pfsense-2-2-1-usr-local-www-file-list-with-hashes.md5 - >> /root/integrity.txt
 ```
 
-### 10. Full egress ruleset — Min 16-24
+### 10. Egress rules
 
-From `pfsense/ACL-Spec-v1.md`. Build the port aliases first, then the LAN rules in order.
+From `pfsense/ACL-Spec-v1.md`.
 
-☐ Aliases: `DNS_PORTS`, `C2_PORTS`, `AD_PORTS`, `SMB_PORTS`, `WINRM_PORTS`
-☐ LAN pass rules L4, L5, L6
-☐ LAN block rules L7 through L12
-☐ **L13 = pass** (Variant A). Do not set it to block today
-☐ **Apply Changes**
+- [ ] Aliases: `DNS_PORTS`, `C2_PORTS`, `AD_PORTS`, `SMB_PORTS`, `WINRM_PORTS`
+- [ ] LAN pass rules L4, L5, L6
+- [ ] LAN block rules L7 to L12
+- [ ] L13 set to pass, not block
+- [ ] Apply Changes
+- [ ] Confirm L3 sits above L7 to L12
 
-**Confirm L3 (Scorebot carve-out) sits above L7-L12.** If it doesn't, you are blocking Scorebot.
+check: `pfctl -vvsr`, counters incrementing
+fail: disable L9 first
 
-**Verify:** `pfctl -vvsr` — rule counters should be incrementing
-**If services break:** disable L9 first, it's the most likely culprit
+### 11. Rescope anti-lockout
 
-### 11. Rescope anti-lockout — Min 24-26
+Order matters.
 
-Order matters. Getting this backwards locks you out.
+- [ ] Confirm rule 5 works from a second session
+- [ ] System > Advanced > Admin Access: check Disable webConfigurator anti-lockout rule
+- [ ] Save
 
-☐ Confirm rule 5 (management from `$VPN_POOL`) works from a **second session**
-☐ Only then: `System > Advanced > Admin Access` → check "Disable webConfigurator anti-lockout rule"
-☐ **Save**
+check: `pfctl -sr | grep -i anti` returns nothing, second session still works
+fail: console, Restore recent configuration
 
-**Verify:** `pfctl -sr | grep -i anti` returns nothing, and your second session still works
-**If locked out:** console → Restore recent configuration
+### 12. Monitoring
 
-### 12. Start monitoring — Min 26-28
+- [ ] `clog -f /var/log/filter.log` in a dedicated window
 
-☐ Dedicated window:
+fail: Status > System Logs > Firewall in the GUI
 
-```
-clog -f /var/log/filter.log
-```
-
-**If that prints binary garbage:** use `Status > System Logs > Firewall` in the GUI instead
-
-### 13. Read the integrity results — Min 28-30
+### 13. Integrity results
 
 ```
 cat /root/integrity.txt
 ```
 
-☐ `FAIL` = modified file. `GONE` = deleted. `UNLISTED` = new file, most likely a webshell
-☐ Copy anything suspicious to `/root/` before touching it. **Investigate, do not delete**
-☐ Log findings
+`FAIL` is modified, `GONE` is deleted, `UNLISTED` is a new file.
 
-**Minute 30. Defended. Now you can breathe.**
+- [ ] Copy anything suspicious to `/root/` before touching it
+- [ ] Investigate, do not delete
+- [ ] Add to change log
 
 ---
 
 ## Change log
 
-§6 requires this and Gold can ask for it. It is also your Aug 5 debrief material.
+Required by §6.
 
 | Time | Change | Why | Verified | Rollback |
 |---|---|---|---|---|
@@ -263,17 +220,15 @@ cat /root/integrity.txt
 | | | | | |
 | | | | | |
 
----
-
-## Break glass
+## Recovery
 
 | Problem | Fix |
 |---|---|
-| Locked out of GUI | Console → Restore recent configuration |
-| Forgot admin password | Console → Reset webConfigurator password |
-| Rules not taking effect | Click **Apply Changes**. Then `/etc/rc.filter_configure` |
-| Scored service went down after a rule | Disable the most recent block rule, Apply, retest from the laptop |
-| Everything is broken | `Diagnostics > Backup/Restore` → restore the `config.xml` from step 6 |
-| Need a block rule to affect a live connection | Add the rule, then `pfctl -F state` **from the console**, not from SSH |
+| Locked out of GUI | Console, Restore recent configuration |
+| Lost admin password | Console, Reset webConfigurator password |
+| Rules not applying | Apply Changes, then `/etc/rc.filter_configure` |
+| Scored service down after a rule | Disable the newest block rule, Apply, retest from laptop |
+| Broken beyond repair | Diagnostics > Backup/Restore, restore the step 6 `config.xml` |
+| Block rule not affecting a live connection | Add the rule, then `pfctl -F state` from the console |
 
-Never run `pfctl -F all` or `pfctl -d`. Both drop pf to pass-all and open the firewall.
+Do not run `pfctl -F all` or `pfctl -d`. Both drop pf to pass-all.
