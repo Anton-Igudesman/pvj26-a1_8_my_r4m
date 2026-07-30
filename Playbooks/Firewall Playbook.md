@@ -14,24 +14,33 @@
 
 ## Pre-stage
 
-- [ ] Two floating rules, created disabled, FL1 above FL2. Firewall > Rules > Floating > Add
+Build two floating rules now and leave both disabled. Together they block all
+inbound WAN traffic except the team VPN and Scorebot. Firewall > Rules >
+Floating > Add. Order matters, top row first.
 
-| Rule | Action | Quick | Dir | Iface | Source | Dest |
+| Description field | Action | Quick | Dir | Iface | Source | Dest |
 |---|---|---|---|---|---|---|
-| FL1 | pass | yes | in | WAN | `$VPN_POOL`, `$SCOREBOT` | any |
-| FL2 | block | yes | in | WAN | any | any |
+| `LOCKDOWN-PASS` | pass | yes | in | WAN | `$VPN_POOL`, `$SCOREBOT` | any |
+| `LOCKDOWN-BLOCK` | block | yes | in | WAN | any | any |
 
+- [ ] Both rules created, both disabled
 - [ ] `config.xml` exported to laptop
 - [ ] Console access tested
-- [ ] `verify-md5.awk` and the 2.2.1 manifest copied to `/root/`
+- [ ] Copy two files from this repo to `/root/` on the firewall:
+  - `nix/verify-md5.awk`, a script that compares files against a list of hashes
+  - `pfsense/pfsense-2-2-1-usr-local-www-file-list-with-hashes.md5`, the MD5 of every file in a clean 2.2.1 web directory
 
 ---
 
 ## Lockdown Firewall
 
+Blocks all inbound WAN traffic except the team VPN and Scorebot, so the Windows
+and Linux leads can rotate credentials and remove persistence without Red
+interfering. Temporary and timed.
+
 ### 1. Enable lockdown
 
-- [ ] Firewall > Rules > Floating: enable FL1, then FL2, Apply Changes
+- [ ] Firewall > Rules > Floating: enable `LOCKDOWN-PASS`, then `LOCKDOWN-BLOCK`, Apply Changes
 - [ ] Post start time and end time in Slack
 
 check: `pfctl -sr | head -5`
@@ -41,7 +50,7 @@ fail: Apply Changes again, then `/etc/rc.filter_configure`
 
 ## First 15 Minutes
 
-Runs inside the lockdown window. Stop here if needed.
+Runs while the lockdown rules are enabled. Stop here if needed.
 
 ### 2. Console
 
@@ -78,6 +87,10 @@ sockstat -4 -l
 - [ ] Save, Apply Changes
 - [ ] Firewall > NAT > Outbound: confirm no outbound NAT on `$LAN_NET`
 
+Bogons are IP ranges that should never appear on the public internet:
+unallocated space plus private ranges like `10.0.0.0/8`. The game runs entirely
+in private space, so either box left checked drops all game traffic.
+
 check: `pfctl -s nat`
 fail: switch to Manual mode, delete the LAN rule
 
@@ -90,14 +103,16 @@ Before any rule change.
 
 ### 7. Apply rules
 
-**Path A**
+Is a pre-filled `config.xml` on the laptop? Yes, use Option A. No, use Option B.
+
+**Option A: restore a prepared config**
 
 - [ ] Diagnostics > Backup/Restore > Restore configuration, upload the pre-filled `config.xml`
 
 check: `pfctl -sr | wc -l` returns about 20
-fail: use Path B
+fail: use Option B
 
-**Path B**
+**Option B: enter rules by hand**
 
 Port field takes one port, a range, or an alias. No comma lists, so build the alias first.
 
@@ -116,15 +131,15 @@ Firewall > Rules, in this order. Save each, Apply Changes once at the end.
 - [ ] Logging on every rule
 - [ ] Apply Changes
 
-Rule 4 goes above any egress deny. None exist until Block 2.
+Rule 4 goes above any egress deny. None exist until step 10.
 
 check: `pfctl -sr` lists all five
 fail: Apply Changes was not clicked
 
 ### 8. Lift lockdown, verify
 
-- [ ] Firewall > Rules > Floating: disable FL2, then FL1, Apply Changes
-- [ ] Tell the timer holder
+- [ ] Firewall > Rules > Floating: disable `LOCKDOWN-BLOCK`, then `LOCKDOWN-PASS`, Apply Changes
+- [ ] Post in Slack that it is lifted
 
 From the VPN-connected laptop, not the firewall:
 
@@ -170,13 +185,15 @@ From `pfsense/ACL-Spec-v1.md`.
 
 - [ ] Aliases: `DNS_PORTS`, `C2_PORTS`, `AD_PORTS`, `SMB_PORTS`, `WINRM_PORTS`
 - [ ] LAN pass rules L4, L5, L6
-- [ ] LAN block rules L7 to L12
-- [ ] L13 set to pass, not block
+- [ ] LAN block rules L7 to L10
+- [ ] L11 set to pass, not block
 - [ ] Apply Changes
-- [ ] Confirm L3 sits above L7 to L12
+- [ ] Confirm L3 sits above L7 to L10
+
+80, 443, and 53 cannot be blocked outbound. L5 and L6 pass them with logging on.
 
 check: `pfctl -vvsr`, counters incrementing
-fail: disable L9 first
+fail: disable the newest block rule
 
 ### 11. Rescope anti-lockout
 
@@ -194,6 +211,11 @@ fail: console, Restore recent configuration
 - [ ] `clog -f /var/log/filter.log` in a dedicated window
 
 fail: Status > System Logs > Firewall in the GUI
+
+Since 80, 443, and 53 cannot be blocked, these two checks replace those rules.
+
+- [ ] `pfctl -ss | grep ':443'` — a state held open long-term is a beacon. Scored HTTP checks open and close
+- [ ] `arp -a` — two IPs sharing one MAC means ARP poisoning
 
 ### 13. Integrity results
 

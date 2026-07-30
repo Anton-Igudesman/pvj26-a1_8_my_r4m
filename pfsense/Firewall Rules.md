@@ -13,7 +13,6 @@ Platform: pfSense 2.2.1
 | `$LAN_NET` | |
 | `$SCOREBOT` | |
 | `$DNS_HOST` | (BIND 9 host on LAN, not the firewall's own resolver) |
-| `$ZENCART` | |
 | `$VPN_POOL` | (subnet, not host IPs, addresses change on reconnect) |
 | `$FW_WAN_ADDR` | |
 
@@ -54,25 +53,40 @@ W1 and W2 are separate rules because the 2.2.1 ICMP type selector is single-sele
 
 | # | Act | Proto | Source | Dest | Port | Log | Reason |
 |---|---|---|---|---|---|---|---|
+Ports 80, 443, and 53 must be allowed in both directions. They cannot be
+blocked outbound, so L5 and L6 exist for logging only.
+
+| # | Act | Proto | Source | Dest | Port | Log | Reason |
+|---|---|---|---|---|---|---|---|
 | L1 | pass | any | `$LAN_NET` | `$LAN_NET` | any | | Intra-subnet |
 | L2 | pass | ICMP echo-req | `MGMT_NET` | any | | Y | Troubleshooting |
-| L3 | pass | TCP+UDP | any | `SCOREBOT_HOSTS` | any | Y | §6:174 required carve-out. Must precede L7 to L13 |
-| L4 | pass | TCP+UDP | `$DNS_HOST` | any | `DNS_PORTS` | Y | Resolver egress |
-| L5 | pass | UDP | any | any | 123 | Y | NTP |
-| L6 | pass | TCP | `MGMT_NET` | `$ZENCART` | 80, 443 | Y | §8 storefront, else L9 blocks it |
-| L7 | block | TCP+UDP | any | any | `DNS_PORTS` | Y | DNS tunnel C2 |
-| L8 | block | TCP+UDP | any | any | `C2_PORTS` | Y | Known C2 ports |
-| L9 | block | TCP | any | any | 80, 443 | Y | HTTPS C2, DoH, download cradles |
-| L10 | block | TCP+UDP | any | any | `SMB_PORTS` | Y | Coerced auth, outbound relay |
-| L11 | block | TCP+UDP | any | any | `AD_PORTS` | Y | Kerberoasting, LDAP enumeration |
-| L12 | block | TCP | any | any | `WINRM_PORTS` | Y | Remote execution |
-| L13 | see below | any | any | any | any | Y | Egress default |
+| L3 | pass | TCP+UDP | any | `SCOREBOT_HOSTS` | any | Y | §6:174 required carve-out. Must precede L7 to L11 |
+| L4 | pass | UDP | any | any | 123 | Y | NTP |
+| L5 | pass | TCP+UDP | any | any | `DNS_PORTS` | Y | Cannot block. Logging only |
+| L6 | pass | TCP | any | any | 80, 443 | Y | Cannot block. Logging only |
+| L7 | block | TCP+UDP | any | any | `C2_PORTS` | Y | Sliver mTLS, netcat, Tor |
+| L8 | block | TCP+UDP | any | any | `SMB_PORTS` | Y | Coerced auth, outbound relay |
+| L9 | block | TCP+UDP | any | any | `AD_PORTS` | Y | Kerberoasting, LDAP enumeration |
+| L10 | block | TCP | any | any | `WINRM_PORTS` | Y | Remote execution |
+| L11 | see below | any | any | any | any | Y | Egress default |
 
-L9 does not affect scored web services. Those are checked inbound, so return traffic is established state.
+### L11, two variants
 
-### L13, two variants
-
-| Variant | L13 | Use |
+| Variant | L11 | Use |
 |---|---|---|
 | A | pass | T+0 through the first full Scorebot check cycle |
 | B | block | After confirming nothing legitimate is dropped |
+
+### Compensating controls for 80, 443, and 53
+
+Blocking is unavailable on these ports, so detection replaces prevention.
+
+| Control | Method |
+|---|---|
+| Force DNS through our resolver | NAT redirect outbound 53 to `$DNS_HOST`, pending Gold approval |
+| Find HTTPS beacons | `pfctl -ss` for 443 states held open long-term. Scored HTTP checks open and close; a beacon persists |
+| Traffic visibility | Logging enabled on L5 and L6, reviewed in `filter.log` |
+
+DNS response size limiting is a resolver setting (`max-udp-size`, `edns-buffer-size`
+in unbound or BIND), not a firewall rule. pf has no packet-length matcher. It
+slows a DNS tunnel, it does not stop one.
