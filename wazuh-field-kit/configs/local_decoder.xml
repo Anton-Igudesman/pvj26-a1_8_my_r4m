@@ -1,0 +1,6 @@
+<!-- Custom Decoders for internal app logs -->
+<!--
+<decoder name="custom_app_decoder">
+  <prematch>^CUSTOM_APP</prematch>
+</decoder>
+-->

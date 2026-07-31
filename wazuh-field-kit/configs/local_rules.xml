@@ -1,0 +1,10 @@
+<!-- Custom Wazuh Rules -->
+<group name="local,syslog,custom_rules,">
+  <!-- Example: Alert on SSH root login attempts -->
+  <!-- 
+  <rule id="100001" level="10">
+    <if_sid>5716</if_sid>
+    <description>Custom Alert: SSH authentication failed for root user.</description>
+  </rule>
+  -->
+</group>

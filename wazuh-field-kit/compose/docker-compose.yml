@@ -1,0 +1,53 @@
+services:
+  wazuh.indexer:
+    image: wazuh/wazuh-indexer:4.7.2
+    container_name: wazuh.indexer
+    restart: always
+    environment:
+      - "OPENSEARCH_JAVA_OPTS=-Xms1024m -Xmx1024m"
+    volumes:
+      - indexer-data:/var/lib/wazuh-indexer
+      - ./config/wazuh_indexer_certs:/usr/share/wazuh-indexer/certs
+    networks:
+      - wazuh-net
+
+  wazuh.manager:
+    image: wazuh/wazuh-manager:4.7.2
+    container_name: wazuh.manager
+    restart: always
+    ports:
+      - "127.0.0.1:55000:55000"
+      - "0.0.0.0:1514:1514/tcp"
+      - "0.0.0.0:1515:1515/tcp"
+      - "0.0.0.0:514:514/udp"
+    environment:
+      - ELASTIC_NESTED_KEY=true
+    volumes:
+      - manager-data:/var/ossec/data
+      - ../configs/local_rules.xml:/var/ossec/etc/rules/local_rules.xml:ro
+      - ../configs/local_decoder.xml:/var/ossec/etc/decoders/local_decoder.xml:ro
+    networks:
+      - wazuh-net
+
+  wazuh.dashboard:
+    image: wazuh/wazuh-dashboard:4.7.2
+    container_name: wazuh.dashboard
+    restart: always
+    ports:
+      - "0.0.0.0:443:5601"
+    environment:
+      - WAZUH_NUM_INDEXERS=1
+      - WAZUH_INDEXER_URL=https://wazuh.indexer:9200
+    volumes:
+      - dashboard-data:/usr/share/wazuh-dashboard/data
+    networks:
+      - wazuh-net
+
+volumes:
+  indexer-data:
+  manager-data:
+  dashboard-data:
+
+networks:
+  wazuh-net:
+    driver: bridge

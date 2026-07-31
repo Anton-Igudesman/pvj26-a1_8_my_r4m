@@ -1,0 +1,15 @@
+nodes:
+  # Wazuh Indexer nodes
+  indexer:
+    - name: wazuh.indexer
+      ip: "127.0.0.1"
+
+  # Wazuh Manager nodes
+  manager:
+    - name: wazuh.manager
+      ip: "127.0.0.1"
+
+  # Wazuh Dashboard nodes
+  dashboard:
+    - name: wazuh.dashboard
+      ip: "127.0.0.1"
