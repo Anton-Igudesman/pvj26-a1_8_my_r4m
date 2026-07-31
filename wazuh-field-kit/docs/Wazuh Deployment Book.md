@@ -84,6 +84,9 @@ Log into your Wazuh Host VM via terminal and run the sequence:
 ```BASH
 cd wazuh-field-kit/
 
+# Create Checksum or `02-deploy.sh` will fail
+find . -type f ! -name "checksums.txt" -exec sha256sum {} + > checksums.txt
+
 # 1. Run host checks
 sudo ./scripts/00-preflight.sh
 
@@ -221,4 +224,45 @@ services:
 
 # Command to generate certs offline:
 # docker compose -f generate-indexer-certs.yml run --rm generator
+```
+
+---
+
+## Checksum from last update
+```Plaintext
+91eb852a17ff99b970de82913bc88e59a20123e5fa5473e843919494e29ba212  ./docs/Wazuh Deployment Book.md
+57693d3135c366e7ca18e01aed96e808372505bb18215e4e0b2420cf04d9e59f  ./configs/local_decoder.xml
+6476750d41315c9903d6d8a649feeb9a8df490b93847500795d087e720c855ef  ./configs/shared_agent.conf
+a5c8ebd60cdf05cdd3379f203a7aa9de66fd253c0bf8468a1d243e6be8130cb3  ./configs/local_rules.xml
+d889410d70dc1436aa7c23a1277d539c7b703406939d3ad99801be9c3663d425  ./agents/wazuh-agent-4.7.2-1.msi
+af3ef12d1105f4191b68497d9d0dbfe7c35279ed6162c99c757b8bf3f85d7a31  ./agents/wazuh-agent-4.7.2-1.x86_64.rpm
+07634abcf650370cfc44970c17d2311f58e70b1b3fd2cb1c2610c3a42f44528a  ./agents/wazuh-agent_4.7.2-1_amd64.deb
+e5a34d5c48293cb3bd3a317990eb97f71373c6dc24354870ac55c50ffef886e3  ./compose/docker-compose.yml
+75744d41386b49bd7bfdc0fc10a53d9f60e1726ed7a09492fc443a3fd97c153c  ./images/wazuh-dashboard.tar.gz
+fd8060b1e4412278ccf7b193ceab4ebdf34c72ab1f919f6e7b859a511f006fec  ./images/wazuh-certs-generator.tar.gz
+8567b09d2d889da72363c7f8466955ef78dd9426fcf55d07fffcfb94eda467ad  ./images/wazuh-manager.tar.gz
+3a7165881cf6a1888e845e8d3827dc6cf31b3f9f42282f8aaee8141197d3af80  ./images/wazuh-indexer.tar.gz
+eb947833e922b51f9a5925e33b21cae93a887ef22b32b4e41230674268021665  ./compose/config/wazuh-certs-tool.sh
+65b1093a1bfaa363fac7d42b0b6c6bb92a068b7c82969ea3e2eeb01761db2905  ./compose/config/wazuh_indexer_certs/root-ca.pem
+254a4beb0efdb0151f5febb2f91e8de8a79ef198637522aee2f765ebeadccbb4  ./compose/config/wazuh_indexer_certs/root-ca.key
+3c90bd6afbf9a0491e8b02a96b2646cd3c9a4c7b8db22fc534a9e7f61dd7027a  ./compose/config/wazuh_indexer_certs/wazuh.dashboard.pem
+3435fabff2fa003c44a4596b15ebcb6ca01d1a9f9f07b1bbc7a918e4d7481183  ./compose/config/wazuh_indexer_certs/wazuh.indexer.pem
+e31a3d8bfd24b16bbe27ac75cbf4c76ebf5532db82fb3aed90b9907bfdd62b39  ./compose/config/wazuh_indexer_certs/admin.pem
+065d3b9adb5fe51fa4defa3fe4a68d83df27002114a254e746193837608a4a03  ./compose/config/wazuh_indexer_certs/admin-key.pem
+febcf8750e0d1381e64508a053800123fd9a04c4eb52fb315215c6d6775addc6  ./compose/config/wazuh_indexer_certs/indexer-key.pem
+3435fabff2fa003c44a4596b15ebcb6ca01d1a9f9f07b1bbc7a918e4d7481183  ./compose/config/wazuh_indexer_certs/indexer.pem
+febcf8750e0d1381e64508a053800123fd9a04c4eb52fb315215c6d6775addc6  ./compose/config/wazuh_indexer_certs/wazuh.indexer-key.pem
+c1ae208eb2c5e74a459ca3ef6d3e267cba74a84903ab8ae9793b74614160a89f  ./compose/config/wazuh_indexer_certs/wazuh.dashboard-key.pem
+612f7cd3224e2118497388b2eb46764473bdd05204ce6f39522751fbe903bffc  ./compose/config/config.yml
+e45ae1805ceb3f816e9768fbbaba05d98a2dc9c5577f66395f37660941d88e19  ./bin/curl
+94355be1d1d395040bbda1490f98d5c7627c30798a7955e1f2a78fda33a4b3e1  ./bin/docker-compose
+fa52a4e758c63d38299163fbdd1edfb4c4963247918bf9c1c5d31d84789eded4  ./bin/yq
+5942c9b0934e510ee61eb3e30273f1b3fe2590df93933a93d7c58b81d19c8ff5  ./bin/jq
+328a7313830e97685b372ff4de89ee0161abe88c50a2250a0b34de7ff4fc6587  ./bin/ncat
+aa63bca3b6ff6138e32c94d6e866d36631fef004d5598c382fe87da1bf88e88a  ./scripts/enroll-helper.ps1
+16f1cc19461bc1dafdc4c9d010c1b45d7109f34c15d41c06823d6e58a97a3de4  ./scripts/02-deploy.sh
+9cb4c5765bc1b71679b52f027315c475f772d7e590258483d311eef337a2a1a0  ./scripts/enroll-helper.sh
+fa463aca3e8e73f00201bd2be8ebefdfb37982bd1fd45d7e62f5b70dd9f912e8  ./scripts/01-load-images.sh
+ef69f1f4cc3bc4e030737fd2a2c91811d5ef42d37736177e1f9f782c89199bbe  ./scripts/00-preflight.sh
+9242bbad32bec08618b1a4c1781043de4757c6bb84d49bcfb7c2c7b4888d8bbc  ./scripts/03-healthcheck.sh
 ```
