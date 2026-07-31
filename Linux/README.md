@@ -9,6 +9,7 @@ A lightweight, dependency-minimal toolkit designed for system state inspection, 
 
 | Script Name | Target Domain | Key Functionality |
 | --- | --- | --- |
+| **`host-inventory.sh`**<br> | Host Inventory | Read-only Nmap discovery with timestamped TSV/Markdown evidence and optional targeted TCP-port checks.
 | **`rotate_passwords`** | Batch rotate passwords | Mass Password Rotation & History Scrubbing |
 | **`lockdown_and_evict`** | iptables and terminate ssh | Extracts current SSH client IP, locks down iptables rules, and forcefully terminates all other active SSH worker processes while preserving your session. |
 | **`system_audit.sh`** | System & Process Audit | Rapid triage of open ports, system services, cron jobs, startup configurations, and active user multiplexer sessions (tmux/screen). |
@@ -21,7 +22,7 @@ A lightweight, dependency-minimal toolkit designed for system state inspection, 
 
 Most tools run on standard POSIX shell tools (`awk`, `grep`, `find`, `stat`), but the following packages improve performance and output detail:
 
-* **Optional / Recommended:** `fping` (for accelerated subnet sweeps), `ss` or `net-tools` (for socket auditing), `tmux` / `screen` (for multiplexer checks).
+* **Optional / Recommended:** `fping` (for accelerated subnet sweeps), `nmap` (for host inventory), `ss` or `net-tools` (for socket auditing), `tmux` / `screen` (for multiplexer checks).
 
 * **System Requirements:** Root/SUDO privileges are required for `panoptes_perm_audit.sh` and recommended for `system_audit.sh` to view process owners and system sockets.
 
@@ -32,13 +33,30 @@ Most tools run on standard POSIX shell tools (`awk`, `grep`, `find`, `stat`), bu
 Ensure scripts are executable before running:
 
 ```bash
-chmod +x system_audit.sh panoptes_perm_audit.sh network_sweep.sh
+chmod +x system_audit.sh panoptes_perm_audit.sh network_sweep.sh host-inventory.sh
 
 ```
 
 ---
 
-### 1. `system_audit.sh` — System Audit & Inspection
+### 1. `host-inventory.sh` — Nmap Host Inventory
+
+Run a read-only, one-time inventory against the specific team subnet.
+
+```bash
+./host-inventory.sh 192.168.1.0/24
+```
+
+Add a TCP-port probe when needed:
+
+```bash
+./host-inventory.sh 192.168.1.0/24 --ports 22,53,80,443,3306,5432
+```
+
+Each run creates a timestamped directory under `./host-inventory/` containing `inventory.tsv`, `inventory.md`, and raw Nmap output.
+---
+
+### 2. `system_audit.sh` — System Audit & Inspection
 
 Run a quick point-in-time check on running services, user sessions, and persistent jobs.
 
@@ -61,7 +79,7 @@ sudo ./system_audit.sh
 
 ---
 
-### 2. `panoptes_perm_audit.sh` — Permission Auditor & Hardener
+### 3. `panoptes_perm_audit.sh` — Permission Auditor & Hardener
 
 Audits system files for permission drift and corrects improperly scoped files. Logs all actions to `/var/log/panoptes_perm_audit/` and opens an interactive review pager automatically.
 
@@ -89,7 +107,7 @@ sudo ./panoptes_perm_audit.sh review
 
 ---
 
-### 3. `network_sweep.sh` — Continuous Subnet Monitor
+### 4. `network_sweep.sh` — Continuous Subnet Monitor
 
 A persistent monitor that sweeps a target subnet at set intervals and prints real-time alerts whenever a host joins or leaves the network.
 
@@ -168,4 +186,8 @@ sudo sh rotate_passwords.sh
 
 1. **Log Location:** `panoptes_perm_audit.sh` stores audit logs under `/var/log/panoptes_perm_audit/`. Ensure this directory is protected in high-security environments.
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> 49ac9f2 (add nmap script for initial discovery)
 2. **Immutable Flags:** If `network_sweep.sh` is terminated abruptly (e.g., `kill -9`), cache files in `/tmp` may retain their immutable (`+i`) attributes. Run `chattr -i /tmp/.sys_cache_*` if manual cleanup is needed.

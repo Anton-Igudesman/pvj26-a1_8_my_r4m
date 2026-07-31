@@ -36,3 +36,5 @@ bin/
 *.txt
 *.wpd
 *.wps
+
+/Linux/host-inventory/
