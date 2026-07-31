@@ -186,8 +186,4 @@ sudo sh rotate_passwords.sh
 
 1. **Log Location:** `panoptes_perm_audit.sh` stores audit logs under `/var/log/panoptes_perm_audit/`. Ensure this directory is protected in high-security environments.
 
-<<<<<<< HEAD
-=======
-
->>>>>>> 49ac9f2 (add nmap script for initial discovery)
 2. **Immutable Flags:** If `network_sweep.sh` is terminated abruptly (e.g., `kill -9`), cache files in `/tmp` may retain their immutable (`+i`) attributes. Run `chattr -i /tmp/.sys_cache_*` if manual cleanup is needed.
