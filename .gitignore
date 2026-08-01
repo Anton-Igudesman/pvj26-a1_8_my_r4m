@@ -36,5 +36,11 @@ bin/
 *.txt
 *.wpd
 *.wps
+AGENTS.md
+
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
 
 /Linux/host-inventory/
