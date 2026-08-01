@@ -8,6 +8,8 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable
+import os
+from tempfile import NamedTemporaryFile
 
 from .resolver import QTYPE, canonical_name
 
@@ -145,10 +147,50 @@ def load(path: str | Path, key: bytes | None = None) -> dict[str, Any]:
     
     return validate(document, key)
 
-def save(document: dict[str, Any], path: str | Path) -> None:
+def save(
+    document: dict[str, Any],
+    path: str | Path
+) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+    # Finish JSON conversion before touching any file on disk
+    formatted_document = json.dumps(
+        document,
+        indent=2,
+        sort_keys=True
+    ) + "\n"
+
+    temporary_path: Path | None = None
+
+    try:
+        # Keep the temporary file beside the target so replacement stays atomic
+        with NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=target.parent,
+            prefix=f".{target.name}.",
+            delete=False
+        ) as temporary_file:
+            temporary_path = Path(temporary_file.name)
+            temporary_file.write(formatted_document)
+
+            # Push Python's buffered content to the operating system before swapping files
+            temporary_file.flush()
+            os.fsync(temporary_file.fileno())
+
+        # Limit baseline modification to the account running DNS Guardian
+        temporary_path.chmod(0o600)
+
+        # Readers see either the previous complete file or the new complete file
+        os.replace(temporary_path, target)
+
+    except OSError:
+        # Remove an unfinished temporary file while preserving the trusted baseline
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+
+        raise
 
 def import_document(source: str | Path, key: bytes | None = None) -> dict[str, Any]:
     """Import either a Guardian baseline or a simple standing JSON document.

@@ -12,6 +12,7 @@ from .resolver import DNSQueryError, QTYPE, query as dns_query
 from .baseline import (
     build as build_baseline,
     compare as compare_dns,
+    import_document as import_baseline,
     load as load_baseline,
     save as save_baseline,
 )
@@ -36,6 +37,34 @@ def add_resolver_argument(
         required=True,
         action="append" if multiple else "store",
         help=help_text
+    )
+
+def add_dns_query_arguments(
+    parser: argparse.ArgumentParser,
+    resolver_help: str
+) -> None:
+    """ Add inputs required to send one DNS question """
+
+    parser.add_argument(
+        "name",
+        help="DNS name to query, such as app.example.org"
+    )
+    parser.add_argument(
+        "record_type",
+        metavar="TYPE",
+        type=str.upper,
+        choices=sorted(QTYPE),
+        help="DNS record type"
+    )
+    add_resolver_argument(
+        parser,
+        resolver_help
+    )
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=2.0,
+        help="Seconds to wait for a response (default: 2)"
     )
     
 def add_dns_object_arguments(parser: argparse.ArgumentParser) -> None:
@@ -88,26 +117,9 @@ def build_parser() -> argparse.ArgumentParser:
         "query",
         help="Query one DNS record using a specific resolver"
     )
-    query_parser.add_argument(
-        "name",
-        help="DNS name to query, such as app.example.org"
-    )
-    query_parser.add_argument(
-        "record_type",
-        metavar="TYPE",
-        type=str.upper,
-        choices=sorted(QTYPE),
-        help="DNS record type"
-    )
-    add_resolver_argument(
+    add_dns_query_arguments(
         query_parser,
         "Resolver that will receive the DNS query"
-    )
-    query_parser.add_argument(
-        "--timeout",
-        type=float,
-        default=2.0,
-        help="Seconds to wait for a response (default: 2)"
     )
     query_parser.add_argument(
         "--json",
@@ -118,7 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
     # Attach behavior to each parser
     query_parser.set_defaults(handler=run_query)
     
-    # Group baseline actions - "dns-guardian baseline create"
+    # Group baseline actions - dns-guardian baseline create"
     baseline_parser = commands.add_parser(
         "baseline",
         help="Create and manage trusted DNS baselines"
@@ -141,6 +153,31 @@ def build_parser() -> argparse.ArgumentParser:
     
     create_parser.set_defaults(handler=run_baseline_create)
     
+    capture_parser = baseline_commands.add_parser(
+        "capture",
+        help="Preview live DNS and optionally approve it as a baseline"
+    )
+
+    # Capture sends the same DNS question as the standalone query command
+    add_dns_query_arguments(
+        capture_parser,
+        "Resolver used to collect the proposed baseline"
+    )
+
+    capture_parser.add_argument(
+        "--output",
+        "-o",
+        help="Baseline JSON file to create after approval"
+    )
+
+    # Saving is separate from querying so current DNS is never trusted silently.
+    capture_parser.add_argument(
+        "--approve",
+        action="store_true",
+        help="Approve the displayed response and save it as trusted"
+    )
+    capture_parser.set_defaults(handler=run_baseline_capture)
+    
     add_parser = baseline_commands.add_parser(
         "add",
         help="Add one approved DNS record to existing baseline"
@@ -153,6 +190,34 @@ def build_parser() -> argparse.ArgumentParser:
     
     add_dns_object_arguments(add_parser)
     add_parser.set_defaults(handler=run_baseline_add)
+    
+    import_parser = baseline_commands.add_parser(
+        "import",
+        help="Import standing DNS data into a sealed baseline"
+    )
+    import_parser.add_argument(
+        "source",
+        metavar="SOURCE",
+        help="Standing JSON or existing baseline to import"
+    )
+    import_parser.add_argument(
+        "--output",
+        "-o",
+        required=True,
+        help="New baseline JSON file to create"
+    )
+    import_parser.set_defaults(handler=run_baseline_import)
+    
+    validate_parser = baseline_commands.add_parser(
+        "validate",
+        help="Verify a baseline schema and integrity seal"
+    )
+    validate_parser.add_argument(
+        "baseline_path",
+        metavar="BASELINE",
+        help="Baseline JSON file to validate"
+    )
+    validate_parser.set_defaults(handler=run_baseline_validate)
     
     check_parser = baseline_commands.add_parser(
         "check",
@@ -209,12 +274,55 @@ def run_query(args: argparse.Namespace) -> int:
         safe_value = json.dumps(answer["value"])
         print(
             f"  {answer['name']} {answer['ttl']} "
-            f"{answer['type']} {json.dumps(answer['value'])}"
+            f"{answer['type']} {safe_value}"
         )
         
     if not observation["answers"]:
         print(" No answer records returned")
         
+    return EXIT_OK
+
+def run_baseline_capture(args: argparse.Namespace) -> int:
+    try:
+        observation = dns_query(
+            name=args.name,
+            qtype=args.record_type,
+            resolver=args.resolver,
+            timeout=args.timeout
+        )
+    except DNSQueryError as exc:
+        print(f"DNS capture failed: {exc}", file=sys.stderr)
+        return EXIT_QUERY_FAILED
+
+    print(json.dumps(observation, indent=2, sort_keys=True))
+
+    # Captured DNS may already be compromised, so preview it before trusting it.
+    if not args.approve:
+        print("Preview only; no baseline was written.")
+        print("Review the answers and repeat with --approve to save them.")
+        return EXIT_OK
+
+    # Preview needs no file, but approved data needs an explicit destination
+    if not args.output:
+        raise ValueError("--output is required when using --approve")
+    
+    output_path = Path(args.output)
+    if output_path.exists():
+        print(f"Baseline already exists: {output_path}", file=sys.stderr)
+        return EXIT_BASELINE_FAILED
+
+    document = build_baseline(
+        [observation],
+        [args.resolver]
+    )
+
+    try:
+        save_baseline(document, output_path)
+    except OSError as exc:
+        print(f"Could not save captured baseline: {exc}", file=sys.stderr)
+        return EXIT_BASELINE_FAILED
+
+    print(f"Created captured baseline: {output_path}")
     return EXIT_OK
 
 def run_baseline_create(args: argparse.Namespace) -> int:
@@ -269,6 +377,38 @@ def run_baseline_add(args: argparse.Namespace) -> int:
 
     print(f"Added {dns_object.name} {dns_object.record_type}")
     
+    return EXIT_OK
+
+def run_baseline_import(args: argparse.Namespace) -> int:
+    source_path = Path(args.source)
+    output_path = Path(args.output)
+
+    # Writes a new baseline report
+    if output_path.exists():
+        print(f"Baseline already exists: {output_path}", file=sys.stderr)
+        return EXIT_BASELINE_FAILED
+
+    document = import_baseline(source_path)
+
+    try:
+        save_baseline(document, output_path)
+    except OSError as exc:
+        print(f"Could not save imported baseline: {exc}", file=sys.stderr)
+        return EXIT_BASELINE_FAILED
+
+    print(f"Imported baseline: {source_path} -> {output_path}")
+    return EXIT_OK
+
+def run_baseline_validate(args: argparse.Namespace) -> int:
+    # Loading completes schema and integrity checks before success is reported.
+    document = load_baseline(args.baseline_path)
+    integrity = document["integrity"]
+
+    print(f"Valid baseline: {args.baseline_path}")
+    print(f"  Schema: {document['schema']}")
+    print(f"  DNS objects: {len(document['queries'])}")
+    print(f"  Integrity: {integrity['algorithm']} {integrity['digest']}")
+
     return EXIT_OK
 
 def check_dns_object(
