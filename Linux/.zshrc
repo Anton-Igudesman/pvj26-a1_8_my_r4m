@@ -3,19 +3,29 @@
 # Description: Executes a local shell script on a remote SSH host via STDIN 
 #              without uploading it, passes optional arguments, and logs all 
 #              stdout/stderr locally to ~/.sshrun_logs/ with timestamp headers.
-# Installation: Append this code anywhere in your ~/.zshrc file (typically near 
-#               the bottom under custom functions/aliases). Run 'source ~/.zshrc' 
-#               or open a new terminal window to activate.
+# Usage:       sshrun [-p port] user@host /path/to/script.sh [script_args...]
+# Installation: Append to your ~/.zshrc file and run 'source ~/.zshrc'.
 # ==============================================================================
-
 sshrun() {
+    # Ensures Zsh preserves the exit code of the ssh process through the pipe
+    setopt LOCAL_OPTIONS PIPEFAIL
+
+    local port="22"
+    local OPTIND=1
+
+    # Parse options (-p <port>)
+    while getopts "p:" opt; do
+        case "$opt" in
+            p) port="$OPTARG" ;;
+            *) echo "Usage: sshrun [-p port] user@host /path/to/script.sh [args...]"; return 1 ;;
+        esac
+    done
+    shift $((OPTIND - 1))
+
     if [ "$#" -lt 2 ]; then
-        echo "Usage: sshrun user@host /path/to/script.sh [args...]"
+        echo "Usage: sshrun [-p port] user@host /path/to/script.sh [args...]"
         return 1
     fi
-
-    # Preserves pipe exit status in Zsh
-    setopt LOCAL_OPTIONS PIPEFAIL
 
     local target="$1"
     local script="$2"
@@ -30,9 +40,9 @@ sshrun() {
     
     local timestamp=$(date +"%Y-%m-%d_%H-%M-%S")
     local script_name=$(basename "$script")
-    local log_file="${log_dir}/${timestamp}_${remote_ip}_${script_name}.log"
+    local log_file="${log_dir}/${timestamp}_${remote_ip}_p${port}_${script_name}.log"
 
-    echo "[+] Executing $script_name on $target..."
+    echo "[+] Executing $script_name on $target (Port: $port)..."
     echo "[+] Log: $log_file"
     echo "--------------------------------------------------"
 
@@ -41,12 +51,13 @@ sshrun() {
         echo "=== SSH RUN EXECUTION LOG ==="
         echo "Timestamp : $(date)"
         echo "Target    : $target (IP/Host: $remote_ip)"
+        echo "Port      : $port"
         echo "Script    : $script"
         echo "Args      : $*"
         echo "=========================================="
         echo ""
 
-        ssh "$target" 'bash -s' -- "$@" < "$script"
+        ssh -p "$port" "$target" 'bash -s' -- "$@" < "$script"
         local exit_code=$?
 
         echo ""
