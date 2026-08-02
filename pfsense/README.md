@@ -26,5 +26,6 @@ look over in nix folder for verify-md5.awk it will be easier.
 
 ```
 
+[download old versions of pfsense](https://mirror.transip.net/pfsense/downloads/)
 
 
