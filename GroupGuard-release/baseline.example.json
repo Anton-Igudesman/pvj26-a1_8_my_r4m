@@ -1,0 +1,82 @@
+{
+  "_comment": "Example only. Generate the real one with GroupGuard.ps1 -Baseline after hardening the host by hand. Never copy this file between hosts: the SIDs below are examples and an allowlist that does not match the host will either remove legitimate accounts or authorise accounts that do not belong.",
+
+  "version": 1,
+  "host": "WEB01",
+  "generated": "2026-08-02T14:00:00Z",
+
+  "defaults": {
+    "action": "remove",
+    "recurseDepth": 3
+  },
+
+  "groups": {
+    "S-1-5-32-544": {
+      "name": "Administrators",
+      "action": "remove",
+      "allowed": [
+        "S-1-5-21-1004336348-1177238915-682003330-500",
+        "S-1-5-21-1004336348-1177238915-682003330-1003",
+        "S-1-5-32-544"
+      ]
+    },
+
+    "S-1-5-32-551": {
+      "name": "Backup Operators",
+      "action": "remove",
+      "allowed": []
+    },
+
+    "S-1-5-32-548": {
+      "name": "Account Operators",
+      "action": "remove",
+      "allowed": []
+    },
+
+    "S-1-5-32-549": {
+      "name": "Server Operators",
+      "action": "remove",
+      "allowed": []
+    },
+
+    "S-1-5-32-550": {
+      "name": "Print Operators",
+      "action": "remove",
+      "allowed": []
+    },
+
+    "S-1-5-32-562": {
+      "name": "Distributed COM Users",
+      "action": "alert",
+      "allowed": [
+        "S-1-5-21-1004336348-1177238915-682003330-1005"
+      ]
+    },
+
+    "S-1-5-32-580": {
+      "name": "Remote Management Users",
+      "action": "remove",
+      "allowed": []
+    },
+
+    "S-1-5-32-578": {
+      "name": "Hyper-V Administrators",
+      "action": "remove",
+      "allowed": []
+    },
+
+    "S-1-5-32-555": {
+      "name": "Remote Desktop Users",
+      "action": "alert",
+      "allowed": [
+        "S-1-5-21-1004336348-1177238915-682003330-1008"
+      ]
+    },
+
+    "S-1-5-32-559": {
+      "name": "Performance Log Users",
+      "action": "alert",
+      "allowed": []
+    }
+  }
+}

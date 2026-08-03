@@ -1,0 +1,57 @@
+{
+  "profile": "staffed",
+  "intervals": {
+    "reconcileSeconds": 20,
+    "watchdogSeconds": 60,
+    "policySeconds": 120,
+    "heartbeatSeconds": 30,
+    "identityCheckSeconds": 300,
+    "allowlistRefreshSeconds": 300
+  },
+  "enforcement": {
+    "recurseDepth": 3,
+    "perMemberRemovalsBeforeEscalation": 3,
+    "globalBreakerPer5Min": 50,
+    "maxRevertsPerSid": 1
+  },
+  "protectedSids": [],
+  "autoProtectServiceIdentities": true,
+  "reentry": {
+    "enabled": true,
+    "ifeoEnumerateAll": true,
+    "remediate": true
+  },
+  "sinks": {
+    "console": {
+      "enabled": true
+    },
+    "file": {
+      "enabled": true,
+      "path": "C:\\ProgramData\\gg\\gg.log",
+      "rotateMb": 10,
+      "keep": 5
+    },
+    "eventlog": {
+      "enabled": true
+    },
+    "syslog": {
+      "enabled": false,
+      "server": "",
+      "port": 6514,
+      "protocol": "tls",
+      "validateCertificate": true
+    },
+    "dns": {
+      "enabled": false,
+      "zone": ""
+    }
+  },
+  "queue": {
+    "path": "C:\\ProgramData\\gg\\queue",
+    "capMb": 50
+  },
+  "alerting": {
+    "dedupeWindowMinutes": 10,
+    "interruptCeilingPer15Min": 6
+  }
+}

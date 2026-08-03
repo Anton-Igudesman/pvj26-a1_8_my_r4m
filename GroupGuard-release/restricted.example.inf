@@ -1,0 +1,67 @@
+; GroupGuard Layer 1 policy template, section 6.
+;
+; Example only. Generate the real file with GroupGuard.ps1 -ExportPolicy, which
+; derives it from the current baseline. -ExportPolicy must be the only way this
+; file is produced: if the INF and the baseline drift apart, Layer 1 and the
+; script spend the block undoing each other's work.
+;
+; Restricted Groups replaces membership wholesale. Every member that belongs is
+; listed here, or it is removed on the next application. An incomplete list will
+; remove legitimate accounts within two minutes, so test with -DryRun and a
+; generated INF before applying this anywhere that matters.
+;
+; Applied by the GG-Policy scheduled task, which is Tier 2:
+;   secedit /configure /db C:\ProgramData\gg\gg.sdb /cfg C:\ProgramData\gg\restricted.inf /areas GROUP_MGMT
+;
+; This file is an enforcement input and therefore a target. An adversary who
+; edits it turns Layer 1 into an enforcement engine for their own membership
+; list, reapplied every two minutes by us. Its SHA256 is verified against two
+; locations before every secedit run, and a mismatch regenerates it from the
+; baseline and logs 9013.
+
+[Unicode]
+Unicode=yes
+
+[Version]
+signature="$CHICAGO$"
+Revision=1
+
+[Group Membership]
+; Format is *<SID>__Memberof and *<SID>__Members. Groups are named by SID
+; because they can be renamed and because the names are localized: on a French
+; or Japanese host "Administrators" does not exist under that name.
+
+; Administrators: built-in administrator plus the one delegated admin account.
+*S-1-5-32-544__Memberof =
+*S-1-5-32-544__Members = *S-1-5-21-1004336348-1177238915-682003330-500,*S-1-5-21-1004336348-1177238915-682003330-1003
+
+; Backup Operators is empty on purpose. SeBackupPrivilege bypasses file ACLs
+; entirely, which makes membership here equivalent to reading every file on the
+; host regardless of who owns it.
+*S-1-5-32-551__Memberof =
+*S-1-5-32-551__Members =
+
+; Account, Server and Print Operators are empty. Print Operators can load
+; drivers, which is kernel-mode code.
+*S-1-5-32-548__Memberof =
+*S-1-5-32-548__Members =
+
+*S-1-5-32-549__Memberof =
+*S-1-5-32-549__Members =
+
+*S-1-5-32-550__Memberof =
+*S-1-5-32-550__Members =
+
+; Remote Management Users grants WinRM access, which is a remote shell.
+*S-1-5-32-580__Memberof =
+*S-1-5-32-580__Members =
+
+; Hyper-V Administrators is effectively host-level control where the role is
+; installed, and harmless clutter where it is not.
+*S-1-5-32-578__Memberof =
+*S-1-5-32-578__Members =
+
+; Remote Desktop Users is deliberately absent from this file. It is an
+; alert-action group with legitimately broad membership, and Restricted Groups
+; has no way to alert: listing it here would silently remove real users every
+; two minutes. Groups whose action is alert belong to the script layer only.
