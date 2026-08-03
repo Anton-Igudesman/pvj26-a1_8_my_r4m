@@ -1,0 +1,29 @@
+{
+  "zone_name": "ctf.example.com",
+  "zone_id": null,
+  "token_env": "CLOUDFLARE_API_TOKEN",
+  "allowed_names": [
+    "web.ctf.example.com",
+    "api.ctf.example.com"
+  ],
+  "allowed_name_suffixes": [],
+  "allowed_types": [
+    "A",
+    "AAAA",
+    "CNAME",
+    "TXT"
+  ],
+  "allow_apex_changes": false,
+  "allow_wildcards": false,
+  "allow_delete": false,
+  "allow_sensitive_types": false,
+  "allow_proxy_changes": true,
+  "max_changes_per_run": 20,
+  "default_ttl": 300,
+  "backup_dir": "backups",
+  "audit_log": "cf_dns_defense.audit.jsonl",
+  "request_timeout_seconds": 20,
+  "retries": 3,
+  "user_agent": "cf-dns-defense/1.0.0",
+  "require_comment_prefix": "ProsVsJoes:"
+}
