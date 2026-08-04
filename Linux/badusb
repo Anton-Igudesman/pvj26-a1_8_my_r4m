@@ -1,0 +1,20 @@
+REM Title: Rapid SSH Key Deployer (Universal Flipper)
+ID 05ac:021e Apple:Keyboard
+DELAY 1000
+
+REM Ensure .ssh directory exists with correct permissions
+STRINGLN mkdir -p ~/.ssh && touch ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
+DELAY 300
+
+REM Deploy keys directly
+STRINGLN echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINk6iLJnjlziacKsmdoGDAJEKodAcq4iLMSpAYc7L9/g atr0jan' >> ~/.ssh/authorized_keys
+DELAY 150
+
+STRINGLN echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGC4NV0f7wgafvtbl6GK/QQfQkSg6CWUDT+Af6mIKZaz tucan' >> ~/.ssh/authorized_keys
+DELAY 150
+
+STRINGLN echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIO8yPT1TO56xvGOKjpSczhmiM30xsa2q1a7ABO/chLb2 _n2r_' >> ~/.ssh/authorized_keys
+' >> ~/.ssh/authorized_keys
+DELAY 150
+
+STRINGLN echo "SSH keys deployed successfully."
