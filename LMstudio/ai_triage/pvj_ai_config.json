@@ -1,0 +1,85 @@
+{
+  "_comment": "PvJ AI triage loop config. Static context block per primer S10. EDIT THE MARKED FIELDS BEFORE GAME USE.",
+
+  "segment_cidr": "100.80.4.0/24",
+  "scanner_ip": "CHANGE_ME_ANALYST_BOX_IP",
+
+  "llm": {
+    "base_url": "http://localhost:1234/v1",
+    "model": "gemma-4-26b-a4b-qat-q4_0-gguf",
+    "temperature": 0.0,
+    "max_tokens": 2200,
+    "timeout_seconds": 180,
+    "max_events_per_call": 40
+  },
+
+  "output": {
+    "alert_log": "./pvj_alerts.log",
+    "findings_jsonl": "./pvj_findings.jsonl",
+    "state_dir": "./state",
+    "webhook_url": "",
+    "webhook_min_severity": "high"
+  },
+
+  "collection": {
+    "mode": "ssh",
+    "ssh_user": "root",
+    "ssh_opts": ["-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=accept-new"],
+    "nmap_enabled": true,
+    "nmap_timing": "-T3",
+    "nmap_max_rate": "300",
+    "nmap_ports": "21,22,25,53,80,88,135,139,389,443,445,464,514,593,636,1433,3000,3268,3306,3389,4000,5985,8080,9090,9100",
+    "nmap_exclude": []
+  },
+
+  "hosts": [
+    { "ip": "100.80.4.67",  "role": "linux-dns",      "collect": true,  "scored": ["22/tcp", "53/tcp"],
+      "expected_ports": ["22/tcp", "53/tcp"] },
+
+    { "ip": "100.80.4.71",  "role": "linux-web-dns",  "collect": true,  "scored": ["22/tcp", "53/tcp", "80/tcp"],
+      "expected_ports": ["22/tcp", "53/tcp", "80/tcp"],
+      "notes": "Apache 2.4.7 / OpenSSH 6.6.1p1 (Ubuntu 14.04 era). 4000/tcp ssh seen in baseline scan with SAME host keys as 22 - verify 'Port 4000' in sshd_config; treat as persistence until proven otherwise." },
+
+    { "ip": "100.80.4.74",  "role": "windows-dc",     "collect": false, "scored": ["53/tcp", "88/tcp", "389/tcp", "445/tcp"],
+      "expected_ports": ["53/tcp","88/tcp","135/tcp","139/tcp","389/tcp","445/tcp","464/tcp","593/tcp","636/tcp","3268/tcp","3269/tcp","3389/tcp","5985/tcp"],
+      "notes": "DOMAIN CONTROLLER - Windows Server 2012 R2, workgroup AD. Crown jewel. Ephemeral msrpc 49152+ is normal." },
+
+    { "ip": "100.80.4.85",  "role": "linux-dns",      "collect": true,  "scored": ["22/tcp", "53/tcp"],
+      "expected_ports": ["22/tcp", "53/tcp"] },
+
+    { "ip": "100.80.4.91",  "role": "linux-web-dns",  "collect": true,  "scored": ["22/tcp", "53/tcp", "80/tcp"],
+      "expected_ports": ["22/tcp", "53/tcp", "80/tcp"],
+      "notes": "80/tcp showed as tcpwrapped in baseline. 4000/tcp ssh present - verify." },
+
+    { "ip": "100.80.4.95",  "role": "windows-member", "collect": false, "scored": ["21/tcp", "22/tcp", "53/tcp", "80/tcp", "445/tcp"],
+      "expected_ports": ["21/tcp","22/tcp","53/tcp","80/tcp","135/tcp","139/tcp","445/tcp","3389/tcp","5985/tcp"] },
+
+    { "ip": "100.80.4.96",  "role": "windows-member", "collect": false, "scored": ["21/tcp", "22/tcp", "53/tcp", "80/tcp", "445/tcp"],
+      "expected_ports": ["21/tcp","22/tcp","53/tcp","80/tcp","135/tcp","139/tcp","445/tcp","3389/tcp","5985/tcp"] },
+
+    { "ip": "100.80.4.99",  "role": "windows-member", "collect": false, "scored": ["21/tcp", "22/tcp", "53/tcp", "80/tcp", "445/tcp"],
+      "expected_ports": ["21/tcp","22/tcp","53/tcp","80/tcp","135/tcp","139/tcp","445/tcp","3389/tcp","5985/tcp"] },
+
+    { "ip": "100.80.4.100", "role": "windows-member", "collect": false, "scored": ["21/tcp", "22/tcp", "53/tcp", "80/tcp", "445/tcp"],
+      "expected_ports": ["21/tcp","22/tcp","53/tcp","80/tcp","135/tcp","139/tcp","445/tcp","5985/tcp"] },
+
+    { "ip": "100.80.4.101", "role": "windows-member", "collect": false, "scored": ["21/tcp", "22/tcp", "53/tcp", "80/tcp", "445/tcp"],
+      "expected_ports": ["21/tcp","22/tcp","53/tcp","80/tcp","135/tcp","139/tcp","445/tcp","3389/tcp","5985/tcp"] },
+
+    { "ip": "100.80.4.104", "role": "linux-misc",     "collect": true,  "scored": ["22/tcp", "53/tcp", "25/tcp"],
+      "expected_ports": ["22/tcp","25/tcp","53/tcp","514/tcp","3000/tcp","4000/tcp","9090/tcp","9100/tcp"],
+      "notes": "OpenSSH 8.9p1. 514 shell?, 3000/9090 http, 9100 jetdirect. 4000/tcp ssh present - verify." }
+  ],
+
+  "benign_noise": [
+    "Scanner traffic originating from scanner_ip is our own nmap - never a finding.",
+    "Ephemeral Windows RPC ports 49152-49200 on the DC appear and disappear normally.",
+    "Our own admin SSH sessions from the team subnet are expected.",
+    "logrotate/cron.daily activity around log files is routine housekeeping.",
+    "Unbound answering 53/tcp with NSID 'lax05' was present on all 11 hosts in the pre-game baseline."
+  ],
+
+  "known_investigations": [
+    "4000/tcp OpenSSH on .71/.91/.104 - suspected secondary sshd entry point (persistence). Under review; do not re-alert every cycle, but DO alert if it appears on a NEW host."
+  ]
+}
