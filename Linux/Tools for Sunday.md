@@ -73,3 +73,24 @@ sudo systemctl start apache2
 sudo iptables -L INPUT -n -v --line-numbers
 sudo iptables -D INPUT -p tcp --dport 80 -j DROP
 ```
+
+## Beacon Hunting
+
+nc to brute-force a connection to every port and filter for the ones that accept it
+
+```BASH
+nc -z -v -w 1 100.80.0.133 1-65535 2>&1 | grep -E "succeeded|open"
+```
+
+### Automated Probing Script (Bash)
+
+If you find several open ports and want to automatically test which one is the beacon service by sending a test payload, you can use this quick bash loop.
+
+It takes a list of open ports, sends a blank line (or a dummy command), and prints the response so you can identify the beacon:
+
+```BASH
+for port in 22 80 50007; do 
+    echo -e "\n[*] Testing port $port..."
+    echo "test" | nc -w 2 100.80.0.133 $port
+done
+```

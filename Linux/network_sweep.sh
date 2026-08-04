@@ -4,7 +4,7 @@
 #   Alerts to any new hosts on the Network, or any hosts that have dropped off the network.
 
 # --- CONFIGURATION ---
-SUBNET="192.168.1.0/24"
+SUBNET="100.80.4.0/24"
 WAIT_TIME=180
 
 # Safe temp files using the process ID to prevent predictive hijacking
