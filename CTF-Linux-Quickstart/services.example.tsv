@@ -1,0 +1,4 @@
+# name	type	target	expected
+ssh-daemon	systemd	ssh	active
+local-web	http	http://127.0.0.1:8080/health	200
+local-app-port	tcp	127.0.0.1:8080	open

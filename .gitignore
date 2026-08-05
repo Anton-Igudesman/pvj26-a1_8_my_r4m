@@ -44,3 +44,8 @@ __pycache__/
 *.egg-info/
 
 /Linux/host-inventory/
+
+# Local/generated security scan artifacts
+/Linux/results/
+/ctf-lab-vulnerability-scanner/results/
+/CamScanner 8-3-26 08.59.pdf

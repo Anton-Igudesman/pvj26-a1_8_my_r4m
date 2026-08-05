@@ -1,5 +1,9 @@
 # Cloudflare Blue-Team Toolkit
 
+For a file-by-file explanation, current-state warnings, complete command
+examples, safety behavior, recovery steps, and troubleshooting, see
+[`OPERATOR_GUIDE.md`](OPERATOR_GUIDE.md).
+
 This toolkit provides a unified Cloudflare controller with two functions:
 
 - Read-only Cloudflare traffic and security analytics through GraphQL.
